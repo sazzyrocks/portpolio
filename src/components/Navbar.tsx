@@ -10,10 +10,10 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "hero", label: "Top", icon: Sparkles },
+  { id: "hero", label: "Home", icon: Sparkles },
   { id: "about", label: "About", icon: Compass },
   { id: "projects", label: "Projects", icon: CodeXml },
-  { id: "skills", label: "Arsenal", icon: Layers },
+  { id: "skills", label: "Skills", icon: Layers },
   { id: "contact", label: "Contact", icon: Send },
 ]
 
@@ -49,9 +49,8 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <header
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-          isScrolled ? "py-3 bg-[#0b0c0e]/85 backdrop-blur-md border-b border-[#252830]" : "py-6 bg-transparent"
-        }`}
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${isScrolled ? "py-3 bg-[#0b0c0e]/85 backdrop-blur-md border-b border-[#252830]" : "py-6 bg-transparent"
+          }`}
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex items-center justify-between">
           {/* Monogram Brand */}
@@ -88,9 +87,8 @@ export const Navbar: React.FC = () => {
                 <button
                   key={item.id}
                   onClick={() => scrollTo(item.id)}
-                  className={`relative px-4 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-colors duration-200 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#c99558] ${
-                    isActive ? "text-[#f4efea]" : "text-[#9e9992] hover:text-[#f4efea]"
-                  }`}
+                  className={`relative px-4 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-colors duration-200 flex items-center gap-1.5 focus-visible:outline-2 focus-visible:outline-[#c99558] ${isActive ? "text-[#f4efea]" : "text-[#9e9992] hover:text-[#f4efea]"
+                    }`}
                 >
                   {isActive && (
                     <motion.div
@@ -153,9 +151,8 @@ export const Navbar: React.FC = () => {
                   <button
                     key={item.id}
                     onClick={() => scrollTo(item.id)}
-                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-left transition-colors cursor-pointer ${
-                      isActive ? "bg-[#1f222b] text-[#f4efea] font-semibold" : "text-[#9e9992] hover:bg-[#15171d] hover:text-[#f4efea]"
-                    }`}
+                    className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-left transition-colors cursor-pointer ${isActive ? "bg-[#1f222b] text-[#f4efea] font-semibold" : "text-[#9e9992] hover:bg-[#15171d] hover:text-[#f4efea]"
+                      }`}
                   >
                     <Icon className="w-4 h-4 text-[#c99558]" />
                     {item.label}
