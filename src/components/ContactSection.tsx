@@ -1,7 +1,6 @@
 import React, { useState } from "react"
 import { motion } from "framer-motion"
 import { Copy, Check, Send, Loader2, AlertCircle } from "lucide-react"
-import confetti from "canvas-confetti"
 import { PORTFOLIO_DATA } from "../data/portfolioData"
 import { GitHubIcon } from "./icons/GitHubIcon"
 import { LinkedInIcon } from "./icons/LinkedInIcon"
@@ -11,7 +10,7 @@ export const ContactSection: React.FC = () => {
   const { profile } = PORTFOLIO_DATA
   const [copied, setCopied] = useState<boolean>(false)
 
-  // Form states (Handling the strict 8-state rule)
+  // Form states
   const [name, setName] = useState<string>("")
   const [email, setEmail] = useState<string>("")
   const [message, setMessage] = useState<string>("")
@@ -21,12 +20,6 @@ export const ContactSection: React.FC = () => {
   const copyEmail = () => {
     navigator.clipboard.writeText(profile.email)
     setCopied(true)
-    confetti({
-      particleCount: 45,
-      spread: 60,
-      origin: { y: 0.8 },
-      colors: ["#c99558", "#dfb27c", "#ffffff"],
-    })
     setTimeout(() => setCopied(false), 2500)
   }
 
@@ -34,7 +27,7 @@ export const ContactSection: React.FC = () => {
     e.preventDefault()
     if (!name.trim() || !email.trim() || !message.trim()) {
       setStatus("error")
-      setErrorMessage("Please complete all required fields before dispatching.")
+      setErrorMessage("Please complete all required fields.")
       return
     }
 
@@ -47,20 +40,13 @@ export const ContactSection: React.FC = () => {
     setStatus("loading")
     setErrorMessage("")
 
-    // Simulating graceful submission with mailto fallback
     setTimeout(() => {
       setStatus("success")
-      confetti({
-        particleCount: 70,
-        spread: 80,
-        origin: { y: 0.6 },
-        colors: ["#c99558", "#dfb27c", "#ffffff"],
-      })
       // Open native mailto
       window.location.href = `mailto:${profile.email}?subject=Inquiry from ${encodeURIComponent(
         name
       )}&body=${encodeURIComponent(message + "\n\nReply to: " + email)}`
-    }, 900)
+    }, 600)
   }
 
   return (
@@ -68,27 +54,26 @@ export const ContactSection: React.FC = () => {
       <div className="max-w-6xl mx-auto">
         {/* Reusable Section Header */}
         <SectionHeader
-          eyebrow="05 / Dialogue & Inquiry"
-          title="Initiate a conversation"
-          badge="Direct Channels"
+          eyebrow="05 · Contact"
+          title="Let's build something together"
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* Left Column: Direct Inquiries & Tactile Copy */}
+          {/* Left Column: Direct Inquiries */}
           <div className="lg:col-span-5 space-y-8">
             <div className="space-y-4">
               <h3 className="font-serif text-2xl text-[#f4efea]">
-                Open for bespoke engineering & collaboration
+                Open for collaboration & engineering opportunities
               </h3>
               <p className="text-sm font-sans text-[#9e9992] leading-relaxed">
-                Whether you're developing high-fps 3D web applications, require full-stack system architecture, or seek a passionate developer who treats craft with uncompromising care, my inbox is always open.
+                Whether you're developing high-performance web applications, require full-stack system architecture, or seek a dedicated engineer who treats craft with care, my inbox is always open.
               </p>
             </div>
 
-            {/* Tactile Copy Email Pill */}
+            {/* Email Pill */}
             <div className="p-5 rounded-2xl bg-[#121418] border border-[#222530] flex flex-col gap-3">
               <span className="text-[11px] font-mono text-[#69655f] uppercase tracking-wider">
-                Direct Electronic Mail
+                Email Address
               </span>
               <div className="flex items-center justify-between gap-3">
                 <span className="font-mono text-xs sm:text-sm text-[#f4efea] select-all truncate">
@@ -124,21 +109,21 @@ export const ContactSection: React.FC = () => {
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#121418] hover:bg-[#181a20] border border-[#222530] text-xs font-mono text-[#9e9992] hover:text-[#f4efea] transition-colors focus-visible:outline-2 focus-visible:outline-[#c99558]"
               >
                 <GitHubIcon className="w-4 h-4 text-[#c99558]" />
-                <span>GitHub Profile</span>
+                <span>GitHub</span>
               </a>
               <a
-                href={(profile as any).linkedin || "https://linkedin.com/in/sajalporey"}
+                href={profile.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#121418] hover:bg-[#181a20] border border-[#222530] text-xs font-mono text-[#9e9992] hover:text-[#f4efea] transition-colors focus-visible:outline-2 focus-visible:outline-[#c99558]"
               >
                 <LinkedInIcon className="w-4 h-4 text-[#c99558]" />
-                <span>LinkedIn Profile</span>
+                <span>LinkedIn</span>
               </a>
             </div>
           </div>
 
-          {/* Right Column: 8-State Interactive Form */}
+          {/* Right Column: Interactive Form */}
           <div className="lg:col-span-7">
             <form
               onSubmit={handleSubmit}
@@ -146,7 +131,7 @@ export const ContactSection: React.FC = () => {
               noValidate
             >
               <h3 className="font-serif text-xl text-[#f4efea]">
-                Dispatch a Message
+                Send a Message
               </h3>
 
               {status === "error" && (
@@ -159,21 +144,21 @@ export const ContactSection: React.FC = () => {
               {status === "success" && (
                 <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-emerald-200 text-xs font-mono">
                   <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>Dispatch initialized! Redirecting to mail client...</span>
+                  <span>Message ready! Opening mail client...</span>
                 </div>
               )}
 
               {/* Name Field */}
               <div className="space-y-1.5">
                 <label htmlFor="contact-name" className="text-xs font-mono text-[#9e9992] block">
-                  Your Full Name <span className="text-[#c99558]">*</span>
+                  Your Name <span className="text-[#c99558]">*</span>
                 </label>
                 <input
                   id="contact-name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Eleanor Vance"
+                  placeholder="Your Name"
                   disabled={status === "loading"}
                   className="w-full px-4 py-3 rounded-xl bg-[#181a20] border border-[#262a34] text-[#f4efea] placeholder-[#69655f] text-sm focus-visible:outline-none focus-visible:border-[#c99558] focus-visible:ring-1 focus-visible:ring-[#c99558] transition-colors disabled:opacity-50"
                   required
@@ -183,14 +168,14 @@ export const ContactSection: React.FC = () => {
               {/* Email Field */}
               <div className="space-y-1.5">
                 <label htmlFor="contact-email" className="text-xs font-mono text-[#9e9992] block">
-                  Your Email Address <span className="text-[#c99558]">*</span>
+                  Your Email <span className="text-[#c99558]">*</span>
                 </label>
                 <input
                   id="contact-email"
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. eleanor@studio.co"
+                  placeholder="your.email@example.com"
                   disabled={status === "loading"}
                   className="w-full px-4 py-3 rounded-xl bg-[#181a20] border border-[#262a34] text-[#f4efea] placeholder-[#69655f] text-sm focus-visible:outline-none focus-visible:border-[#c99558] focus-visible:ring-1 focus-visible:ring-[#c99558] transition-colors disabled:opacity-50"
                   required
@@ -200,14 +185,14 @@ export const ContactSection: React.FC = () => {
               {/* Message Field */}
               <div className="space-y-1.5">
                 <label htmlFor="contact-message" className="text-xs font-mono text-[#9e9992] block">
-                  Inquiry / Project Scope <span className="text-[#c99558]">*</span>
+                  Your Message <span className="text-[#c99558]">*</span>
                 </label>
                 <textarea
                   id="contact-message"
                   rows={4}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Describe your vision, timeline, and architectural objectives..."
+                  placeholder="Tell me about your project, idea, or inquiry..."
                   disabled={status === "loading"}
                   className="w-full px-4 py-3 rounded-xl bg-[#181a20] border border-[#262a34] text-[#f4efea] placeholder-[#69655f] text-sm focus-visible:outline-none focus-visible:border-[#c99558] focus-visible:ring-1 focus-visible:ring-[#c99558] transition-colors disabled:opacity-50 resize-y"
                   required
@@ -225,7 +210,7 @@ export const ContactSection: React.FC = () => {
                 {status === "loading" ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Preparing Dispatch...</span>
+                    <span>Preparing...</span>
                   </>
                 ) : (
                   <>
