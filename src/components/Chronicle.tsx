@@ -10,9 +10,8 @@ export const Chronicle: React.FC = () => {
       <div className="max-w-6xl mx-auto">
         {/* Reusable Section Header */}
         <SectionHeader
-          eyebrow="04 / Chronicle & Milestones"
-          title="A timeline of curiosity & execution"
-          badge="Historical Progression"
+          eyebrow="04 · Milestones"
+          title="Experience & progression"
         />
 
         {/* Asymmetric Editorial Timeline */}
