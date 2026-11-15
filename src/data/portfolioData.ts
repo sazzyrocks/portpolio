@@ -35,18 +35,18 @@ export const PORTFOLIO_DATA = {
     alias: "sazzyrocks",
     role: "Full-Stack Developer & Creative Technologist",
     location: "India",
-    email: "sajalporey2003@gmail.com",
+    email: "sajal.porey20@gmail.com",
     github: "https://github.com/sazzyrocks",
-    linkedin: "https://linkedin.com/in/sajalporey",
+    linkedin: "https://www.linkedin.com/in/sajal-p-786263325/",
     leetcode: "https://leetcode.com/u/sazzyrocks",
     solarisDemo: "https://solar-system-5xjaei1jg-sajalporeys-projects.vercel.app/solaris/",
     bioHeadline: "Engineering with Artistic Vision.",
     bioLeading:
-      "I bridge the gap between creative visual computing and bulletproof system engineering. From real-time 3D WebGL simulations to resilient backend architectures, I design software for speed, tactile elegance, and human delight.",
+      "I bridge the gap between creative visual computing and bulletproof system engineering. From real-time interactive simulations to resilient backend architectures, I design software for speed, tactile elegance, and human delight.",
     stats: [
-      { value: "3+", label: "Flagship Architectures" },
-      { value: "60", suffix: "FPS", label: "WebGL Real-Time Graphics" },
-      { value: "100%", label: "Obsession with Craft" },
+      { value: "3+", label: "Key Applications" },
+      { value: "Full", suffix: "Stack", label: "Frontend to Backend" },
+      { value: "100%", label: "Attention to Detail" },
     ],
   },
 
@@ -54,10 +54,10 @@ export const PORTFOLIO_DATA = {
     {
       id: "solaris",
       title: "SOLARIS",
-      subtitle: "Interactive 3D Solar System Simulation",
+      subtitle: "Interactive 3D Celestial Simulation",
       category: "3d",
       categoryLabel: "3D & WebGL",
-      featured: true,
+      featured: false,
       description:
         "A high-fidelity celestial mechanics engine with procedural planetary textures, accurate Keplerian orbital trajectories, custom atmospheric GLSL shaders, and frictionless orbital camera controls.",
       extendedDetails:
@@ -153,7 +153,7 @@ export const PORTFOLIO_DATA = {
 
   milestones: [
     {
-      period: "2026 — Present",
+      period: "2026 – Present",
       title: "Interactive Graphics & Spatial Systems",
       organization: "Creative Systems",
       description:
