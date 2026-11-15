@@ -16,9 +16,8 @@ export const SkillsMatrix: React.FC = () => {
       <div className="max-w-6xl mx-auto">
         {/* Reusable Section Header */}
         <SectionHeader
-          eyebrow="03 / Technical Arsenal"
-          title="Instruments of computation & design"
-          badge="Full-Stack & WebGL Precision"
+          eyebrow="03 · Technical Stack"
+          title="Core technologies & engineering capabilities"
         />
 
         {/* 3 Categories Matrix */}
@@ -34,7 +33,7 @@ export const SkillsMatrix: React.FC = () => {
                 className="bg-[#121418] border border-[#222530] hover:border-[#c99558]/40 rounded-2xl p-6 sm:p-7 flex flex-col justify-between transition-colors"
               >
                 <div>
-                  <div className="flex items-center gap-3 mb-4">
+                  <div className="flex items-center gap-3 mb-6">
                     <div className="w-10 h-10 rounded-xl bg-[#181a22] border border-[#272b36] flex items-center justify-center text-[#c99558]">
                       <Icon className="w-5 h-5" />
                     </div>
@@ -46,35 +45,29 @@ export const SkillsMatrix: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Skills List */}
-                  <div className="space-y-5 mt-6">
+                  {/* Skills List without Arbitrary Percentages */}
+                  <div className="space-y-4">
                     {category.skills.map((skill, sIdx) => (
-                      <div key={sIdx} className="space-y-1.5">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[#f4efea]">{skill.name}</span>
-                          <span className="font-mono text-[11px] text-[#c99558]">
-                            {skill.level}%
+                      <div
+                        key={sIdx}
+                        className="p-3 rounded-xl bg-[#161820] border border-[#20232b] space-y-1 hover:border-[#2f3442] transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-[#f4efea] font-sans">
+                            {skill.name}
                           </span>
                         </div>
-                        {/* Progress Bar */}
-                        <div className="h-1.5 w-full bg-[#1b1d24] rounded-full overflow-hidden">
-                          <motion.div
-                            initial={{ width: 0 }}
-                            whileInView={{ width: `${skill.level}%` }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.8, delay: sIdx * 0.1, ease: "easeOut" }}
-                            className="h-full bg-gradient-to-r from-[#c99558] to-[#dfb27c] rounded-full"
-                          />
-                        </div>
-                        <p className="text-[11px] text-[#69655f] font-sans">{skill.note}</p>
+                        <p className="text-[11px] text-[#9e9992] font-sans leading-relaxed">
+                          {skill.note}
+                        </p>
                       </div>
                     ))}
                   </div>
                 </div>
 
-                <div className="mt-8 pt-4 border-t border-[#1e2128] flex items-center gap-2 text-xs font-mono text-[#69655f]">
-                  <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Production-tested workflows</span>
+                <div className="mt-6 pt-4 border-t border-[#1e2128] flex items-center gap-2 text-xs font-mono text-[#69655f]">
+                  <CheckCircle className="w-3.5 h-3.5 text-[#c99558]" />
+                  <span>Production-tested capabilities</span>
                 </div>
               </motion.div>
             )
