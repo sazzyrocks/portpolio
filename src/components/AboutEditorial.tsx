@@ -32,9 +32,8 @@ export const AboutEditorial: React.FC = () => {
       <div className="max-w-6xl mx-auto">
         {/* Reusable Section Header */}
         <SectionHeader
-          eyebrow="01 / Perspective & Philosophy"
-          title="Bridging the realm of logic & human sensation"
-          badge="The Artisan Manifesto"
+          eyebrow="01 · Philosophy"
+          title="Bridging logical precision and human experience"
         />
 
         {/* Narrative Grid */}
@@ -42,13 +41,13 @@ export const AboutEditorial: React.FC = () => {
           {/* Main Narrative */}
           <div className="lg:col-span-7 space-y-6 text-[#9e9992] text-base sm:text-lg leading-relaxed font-sans">
             <p className="text-xl sm:text-2xl font-serif text-[#f4efea] leading-snug">
-              "The modern web should not be a sterile catalog of static rectangles. It is an interactive canvas where engineering precision meets visual poetry."
+              "The modern web is more than a catalog of static rectangles. It is an interactive canvas where engineering discipline meets visual poetry."
             </p>
             <p>
-              My journey began with deep curiosity for algorithmic structures and computer science fundamentals. Over time, that technical foundation merged with a passion for creative technologies — from GPU shader pipelines and visual mathematics to distributed backend systems and developer tooling.
+              My journey began with deep curiosity for algorithmic structures and computer science fundamentals. Over time, that technical foundation merged with a passion for creative technologies: from real-time graphics and visual computing to distributed backend systems and developer tooling.
             </p>
             <p>
-              I treat every design token, animation curve, and backend endpoint as an intentional decision. Software shouldn't just function smoothly under load; it should evoke a sense of tactile delight.
+              I treat every design token, animation curve, and backend endpoint as an intentional decision. Software shouldn't just function smoothly under load; it should feel effortless, fast, and intuitive.
             </p>
           </div>
 
@@ -57,19 +56,19 @@ export const AboutEditorial: React.FC = () => {
             <div className="space-y-4">
               <span className="inline-flex items-center gap-2 text-xs font-mono text-[#c99558] uppercase tracking-wider">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Core Tenet</span>
+                <span>Guiding Principle</span>
               </span>
               <h3 className="font-serif text-2xl text-[#f4efea]">
-                Restraint Over Superfluous Noise
+                Restraint & Purpose
               </h3>
               <p className="text-sm text-[#9e9992] leading-relaxed">
-                Animations are never decorative fluff. Every spring easing communicates weight, every state change guides focus, and every line of code honors the user's attention.
+                Interaction should never be decorative noise. Every transition communicates weight, every state change guides focus, and every line of code respects user attention.
               </p>
             </div>
 
             <div className="pt-6 mt-6 border-t border-[#20232b] flex items-center justify-between">
-              <span className="text-xs font-mono text-[#69655f]">WCAG 2.1 AA Compliant</span>
-              <span className="text-xs font-mono text-[#c99558]">Reduced Motion Ready</span>
+              <span className="text-xs font-mono text-[#69655f]">Accessible & Responsive</span>
+              <span className="text-xs font-mono text-[#c99558]">Performance-First</span>
             </div>
           </div>
         </div>
