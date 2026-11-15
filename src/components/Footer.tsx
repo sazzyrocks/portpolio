@@ -48,7 +48,7 @@ export const Footer: React.FC = () => {
           onClick={scrollToTop}
           className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#14161c] hover:bg-[#1f222a] border border-[#242834] text-xs font-mono text-[#9e9992] hover:text-[#f4efea] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-[#c99558]"
         >
-          <span>Return to Summit</span>
+          <span>Back to top</span>
           <ArrowUp className="w-3.5 h-3.5 text-[#c99558]" />
         </button>
       </div>
