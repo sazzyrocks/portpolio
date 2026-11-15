@@ -22,19 +22,21 @@ export const BackgroundCanvas: React.FC = () => {
 
     window.addEventListener("resize", handleResize)
 
-    // Minimal elegant constellation
-    const particleCount = window.innerWidth < 768 ? 28 : 55
+    // Subtle ambient dust motes (no harsh connecting lines)
+    const particleCount = window.innerWidth < 768 ? 20 : 40
     const particles = Array.from({ length: particleCount }, () => ({
       x: Math.random() * width,
       y: Math.random() * height,
-      vx: (Math.random() - 0.5) * 0.35,
-      vy: (Math.random() - 0.5) * 0.35,
-      radius: Math.random() * 1.5 + 0.5,
-      alpha: Math.random() * 0.4 + 0.15,
+      vx: (Math.random() - 0.5) * 0.2,
+      vy: (Math.random() - 0.5) * 0.2,
+      radius: Math.random() * 1.2 + 0.4,
+      alpha: Math.random() * 0.25 + 0.08,
     }))
 
     let mouseX = -1000
     let mouseY = -1000
+    let smoothMouseX = -1000
+    let smoothMouseY = -1000
 
     const handleMouseMove = (e: MouseEvent) => {
       mouseX = e.clientX
@@ -52,7 +54,34 @@ export const BackgroundCanvas: React.FC = () => {
     const render = () => {
       ctx.clearRect(0, 0, width, height)
 
-      // Update and draw particles
+      // Smooth mouse follow
+      if (mouseX > -500) {
+        if (smoothMouseX < -500) {
+          smoothMouseX = mouseX
+          smoothMouseY = mouseY
+        } else {
+          smoothMouseX += (mouseX - smoothMouseX) * 0.05
+          smoothMouseY += (mouseY - smoothMouseY) * 0.05
+        }
+
+        // Draw soft cursor ambient spotlight
+        const spotGrad = ctx.createRadialGradient(
+          smoothMouseX,
+          smoothMouseY,
+          0,
+          smoothMouseX,
+          smoothMouseY,
+          320
+        )
+        spotGrad.addColorStop(0, "rgba(201, 149, 88, 0.045)")
+        spotGrad.addColorStop(1, "rgba(201, 149, 88, 0)")
+        ctx.fillStyle = spotGrad
+        ctx.beginPath()
+        ctx.arc(smoothMouseX, smoothMouseY, 320, 0, Math.PI * 2)
+        ctx.fill()
+      }
+
+      // Update and draw floating stardust
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i]
         p.x += p.vx
@@ -63,39 +92,10 @@ export const BackgroundCanvas: React.FC = () => {
         if (p.y < 0) p.y = height
         if (p.y > height) p.y = 0
 
-        // Draw particle with warm amber/gold tint
         ctx.beginPath()
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2)
         ctx.fillStyle = `rgba(201, 149, 88, ${p.alpha})`
         ctx.fill()
-
-        // Connect nearby particles
-        for (let j = i + 1; j < particles.length; j++) {
-          const p2 = particles[j]
-          const dx = p.x - p2.x
-          const dy = p.y - p2.y
-          const dist = Math.sqrt(dx * dx + dy * dy)
-
-          if (dist < 110) {
-            const lineAlpha = (1 - dist / 110) * 0.12
-            ctx.beginPath()
-            ctx.moveTo(p.x, p.y)
-            ctx.lineTo(p2.x, p2.y)
-            ctx.strokeStyle = `rgba(201, 149, 88, ${lineAlpha})`
-            ctx.lineWidth = 0.6
-            ctx.stroke()
-          }
-        }
-
-        // Mouse interaction
-        const mdx = p.x - mouseX
-        const mdy = p.y - mouseY
-        const mdist = Math.sqrt(mdx * mdx + mdy * mdy)
-        if (mdist < 140) {
-          const force = (1 - mdist / 140) * 0.8
-          p.x += (mdx / mdist) * force
-          p.y += (mdy / mdist) * force
-        }
       }
 
       animationFrameId = requestAnimationFrame(render)
