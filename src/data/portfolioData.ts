@@ -1,180 +1,244 @@
-export interface Project {
+export interface ProjectItem {
   id: string
   title: string
-  subtitle: string
-  category: "3d" | "fullstack" | "ai"
-  categoryLabel: string
-  description: string
-  extendedDetails: string
-  image: string
-  liveUrl?: string
+  category: string
+  summary: string
+  architecture: string
+  stack: string[]
+  highlights: { label: string; value: string }[]
   githubUrl?: string
-  tags: string[]
-  metrics: { label: string; value: string }[]
+  liveUrl?: string
+  image?: string
   featured?: boolean
 }
 
-export interface SkillCategory {
-  title: string
-  subtitle: string
-  iconName: string
-  skills: { name: string; level: number; note: string }[]
+export interface ExperienceItem {
+  role: string
+  company: string
+  period: string
+  location: string
+  summary: string
+  contributions: string[]
+  stack: string[]
 }
 
-export interface Milestone {
-  period: string
+export interface SkillGroup {
+  category: string
+  items: string[]
+}
+
+export interface ResearchWork {
   title: string
-  organization?: string
-  description: string
-  tags: string[]
+  domain: string
+  abstract: string
+  keywords: string[]
 }
 
 export const PORTFOLIO_DATA = {
-  profile: {
+  identity: {
     name: "Sajal Porey",
-    alias: "sazzyrocks",
-    role: "Full-Stack Developer & Creative Technologist",
-    location: "India",
-    email: "sajal.porey20@gmail.com",
-    github: "https://github.com/sazzyrocks",
-    linkedin: "https://www.linkedin.com/in/sajal-p-786263325/",
-    leetcode: "https://leetcode.com/u/sazzyrocks",
-    solarisDemo: "https://solar-system-5xjaei1jg-sajalporeys-projects.vercel.app/solaris/",
-    bioHeadline: "Engineering with Artistic Vision.",
-    bioLeading:
-      "I bridge the gap between creative visual computing and bulletproof system engineering. From real-time interactive simulations to resilient backend architectures, I design software for speed, tactile elegance, and human delight.",
-    stats: [
-      { value: "3+", label: "Key Applications" },
-      { value: "Full", suffix: "Stack", label: "Frontend to Backend" },
-      { value: "100%", label: "Attention to Detail" },
+    role: "Software Developer | AI/ML Engineer",
+    heroLines: ["Curiosity builds.", "I bring ideas to life."],
+    subtitle:
+      "Exploring the intersection of software engineering, artificial intelligence and meaningful digital experiences.",
+  },
+
+  about: {
+    headline: "Engineering systems with curiosity and precision",
+    paragraphs: [
+      "I am a Computer Science Engineering student specializing in Artificial Intelligence and Machine Learning, drawn to the space where solid software architecture meets intelligent, human-centered products.",
+      "From building scalable full-stack platforms and automated intelligence tools to training deep transfer learning models for medical imaging, I focus on turning research ideas into dependable, thoughtful software.",
+    ],
+    focusAreas: [
+      {
+        title: "Machine Learning & Vision",
+        detail: "Deep transfer learning, medical radiograph classification, and retrieval-driven recommendation pipelines.",
+      },
+      {
+        title: "Full-Stack Architecture",
+        detail: "Clean APIs, responsive React interfaces, and resilient relational & document data systems.",
+      },
+      {
+        title: "Interactive 3D & Graphics",
+        detail: "Real-time WebGL shaders, physics-driven visuals, and fluid browser-based experiences.",
+      },
     ],
   },
 
-  projects: [
+  featuredProjects: [
+    {
+      id: "cinematch-ai",
+      title: "CineMatch AI",
+      category: "Machine Learning · Recommender Systems",
+      summary:
+        "A movie recommendation system using machine learning to surface nuanced, taste-aligned film discoveries across genres, themes, and metadata.",
+      architecture:
+        "Combines TF-IDF metadata embeddings, cosine similarity vector scoring, and collaborative preference weighting wrapped in a fast Python/FastAPI inference service and clean web client.",
+      stack: ["Python", "Scikit-learn", "FastAPI", "React", "Vector Similarity"],
+      highlights: [
+        { label: "Retrieval", value: "Hybrid Similarity" },
+        { label: "Backend", value: "FastAPI Service" },
+        { label: "Domain", value: "Recommender ML" },
+      ],
+      githubUrl: "https://github.com/sajal_porey",
+      featured: true,
+    },
+    {
+      id: "tb-detection",
+      title: "TB Detection",
+      category: "Deep Learning · Medical Imaging",
+      summary:
+        "Deep transfer learning research for tuberculosis detection using chest X-ray radiographs, prioritizing sensitivity and interpretable visual cues.",
+      architecture:
+        "Fine-tuned pretrained convolutional backbones (DenseNet/ResNet families) in PyTorch with stratified cross-validation, class-balanced loss, data augmentation, and Grad-CAM lesion localization maps.",
+      stack: ["PyTorch", "Deep Learning", "Computer Vision", "Transfer Learning", "Grad-CAM"],
+      highlights: [
+        { label: "Modality", value: "Chest X-Rays" },
+        { label: "Method", value: "Transfer Learning" },
+        { label: "Explainability", value: "Grad-CAM Maps" },
+      ],
+      githubUrl: "https://github.com/sajal_porey",
+      featured: true,
+    },
+    {
+      id: "rivalscope",
+      title: "RivalScope",
+      category: "Automation · Competitive Intelligence",
+      summary:
+        "An automated competitor intelligence and pricing monitoring platform designed to track market shifts, product changes, and pricing signals reliably.",
+      architecture:
+        "Scheduled extraction workers parse structured competitor catalogs, normalize pricing diffs in PostgreSQL, and trigger threshold alerts through an Express/Node.js API and analytical dashboard.",
+      stack: ["Node.js", "Express", "React", "PostgreSQL", "Automation"],
+      highlights: [
+        { label: "Tracking", value: "Pricing Diffs" },
+        { label: "Storage", value: "PostgreSQL" },
+        { label: "Pipeline", value: "Automated Alerts" },
+      ],
+      githubUrl: "https://github.com/sajal_porey",
+      featured: true,
+    },
+  ] as ProjectItem[],
+
+  otherProjects: [
     {
       id: "solaris",
       title: "SOLARIS",
-      subtitle: "Interactive 3D Celestial Simulation",
-      category: "3d",
-      categoryLabel: "3D & WebGL",
-      featured: false,
-      description:
-        "A high-fidelity celestial mechanics engine with procedural planetary textures, accurate Keplerian orbital trajectories, custom atmospheric GLSL shaders, and frictionless orbital camera controls.",
-      extendedDetails:
-        "Built using pure Three.js and custom GLSL fragment shaders to simulate real-time planetary rings, sun flares, dynamic shadow mapping, and planetary surface materials without degrading mobile frame rates.",
+      category: "3D & WebGL",
+      summary:
+        "Interactive 3D celestial simulation with procedural planetary textures, Keplerian orbital paths, and custom GLSL atmospheric shaders.",
+      architecture:
+        "Built with Three.js and custom GLSL fragment shaders to render planetary rings, solar bloom, and smooth orbital camera controls at 60 FPS.",
+      stack: ["Three.js", "WebGL", "GLSL", "TypeScript"],
+      highlights: [
+        { label: "Rendering", value: "Custom GLSL" },
+        { label: "Motion", value: "Keplerian Orbits" },
+      ],
       image: "/assets/solaris.jpg",
       liveUrl: "https://solar-system-5xjaei1jg-sajalporeys-projects.vercel.app/solaris/",
-      githubUrl: "https://github.com/sazzyrocks/solar-system",
-      tags: ["Three.js", "WebGL", "GLSL Shaders", "TypeScript", "Vercel"],
-      metrics: [
-        { label: "Performance", value: "60 FPS Locked" },
-        { label: "Rendering", value: "Custom GLSL" },
-        { label: "Navigation", value: "Orbital Controls" },
-      ],
+      githubUrl: "https://github.com/sajal_porey",
     },
     {
       id: "repo-doctor",
       title: "RepoDoctor",
-      subtitle: "GitHub Repository Health & Automation Assistant",
-      category: "fullstack",
-      categoryLabel: "Developer Tooling",
-      featured: false,
-      description:
-        "A developer intelligence assistant delivering instantaneous repository health audits, automated CI/CD pipeline generation, security vulnerability scans, and documentation completeness checklists.",
-      extendedDetails:
-        "Integrates with the GitHub REST API to perform deep AST and workflow analysis, flag exposed configurations, suggest automated Dependabot routines, and generate PR-ready workflow files.",
-      image: "/assets/repo_doctor.jpg",
-      githubUrl: "https://github.com/sazzyrocks/repo-doctor",
-      tags: ["TypeScript", "Node.js", "GitHub API", "CI/CD Actions", "Security"],
-      metrics: [
-        { label: "Diagnostics", value: "12+ Static Rules" },
-        { label: "Pipeline", value: "Automated Workflows" },
-        { label: "Security", value: "Vulnerability Auditing" },
+      category: "Developer Tooling",
+      summary:
+        "Automated GitHub repository health auditing assistant generating CI/CD workflows, security checks, and documentation checklists.",
+      architecture:
+        "Integrates with GitHub APIs to perform static configuration diagnostics, highlight exposed secrets/workflows, and scaffold Dependabot & CI pipelines.",
+      stack: ["TypeScript", "Node.js", "GitHub API", "CI/CD"],
+      highlights: [
+        { label: "Audits", value: "12+ Static Checks" },
+        { label: "Workflows", value: "PR-Ready CI" },
       ],
+      image: "/assets/repo_doctor.jpg",
+      githubUrl: "https://github.com/sajal_porey",
     },
     {
       id: "voiceshield-ai",
       title: "VoiceShield-AI",
-      subtitle: "Deepfake Synthetic Speech Detection Platform",
-      category: "ai",
-      categoryLabel: "AI & Cybersecurity",
-      featured: false,
-      description:
-        "An intelligent audio cybersecurity architecture engineered to detect deepfake synthetic voice clones and acoustic impersonation attacks in real-time using spectral audio feature decomposition.",
-      extendedDetails:
-        "Leverages short-time Fourier transforms (STFT), Mel-frequency cepstral coefficients (MFCCs), and neural classification models exposed via high-throughput FastAPI microservice endpoints.",
+      category: "AI & Audio Security",
+      summary:
+        "Real-time synthetic speech and deepfake voice detection platform powered by spectral acoustic feature decomposition.",
+      architecture:
+        "Processes STFT and MFCC spectral representations through PyTorch classification models served over high-throughput FastAPI endpoints.",
+      stack: ["Python", "FastAPI", "PyTorch", "Audio DSP"],
+      highlights: [
+        { label: "Features", value: "STFT & MFCC" },
+        { label: "Inference", value: "FastAPI Microservice" },
+      ],
       image: "/assets/voiceshield_ai.jpg",
-      githubUrl: "https://github.com/sazzyrocks/VoiceShield-AI",
-      tags: ["Python", "FastAPI", "Audio DSP", "PyTorch", "Cybersecurity"],
-      metrics: [
-        { label: "Detection", value: "Real-time Spectral" },
-        { label: "Engine", value: "FastAPI / PyTorch" },
-        { label: "Vector", value: "Acoustic Anti-Spoof" },
-      ],
+      githubUrl: "https://github.com/sajal_porey",
     },
-  ] as Project[],
+  ] as ProjectItem[],
 
-  skillCategories: [
+  experience: [
     {
-      title: "Visual Computing & Frontend",
-      subtitle: "Fluid ergonomics, responsive design, and real-time graphics",
-      iconName: "Eye",
-      skills: [
-        { name: "React & Next.js", level: 92, note: "Server components, reactive state, custom hooks" },
-        { name: "Three.js & WebGL", level: 88, note: "Scene graphs, shaders, lighting, 60fps render loops" },
-        { name: "TypeScript & JavaScript ESNext", level: 94, note: "Strict typing, async architectures" },
-        { name: "Framer Motion & GSAP", level: 90, note: "Spring dynamics, FLIP layoutId, orchestrated reveals" },
-        { name: "Tailwind CSS & Modern CSS", level: 95, note: "Container queries, OKLCH tokens, accessible layouts" },
+      role: "AI Engineering Associate",
+      company: "Infocus Group Pty Ltd.",
+      period: "Industry Experience",
+      location: "Remote / Engineering",
+      summary:
+        "Contributing to applied artificial intelligence systems, production data workflows, and software engineering initiatives bridging model research with client-ready applications.",
+      contributions: [
+        "Designed and iterated on machine learning pipelines, model evaluation routines, and clean Python/API integrations.",
+        "Collaborated across engineering workflows to translate experimental AI prototypes into reliable, maintainable software modules.",
+        "Applied structured testing, Linux/Docker tooling, and cloud deployment practices to support production deliverables.",
       ],
+      stack: ["Python", "PyTorch", "FastAPI", "Docker", "Linux", "AWS"],
     },
-    {
-      title: "Backend & Systems",
-      subtitle: "Resilient services, real-time communications, and data stores",
-      iconName: "Server",
-      skills: [
-        { name: "Node.js & Express", level: 90, note: "RESTful APIs, middleware architecture, auth" },
-        { name: "Python & FastAPI", level: 86, note: "Asynchronous microservices, data processing" },
-        { name: "PostgreSQL & MongoDB", level: 88, note: "Relational schemas, indexing, aggregation" },
-        { name: "Redis & WebSockets", level: 84, note: "In-memory caching, pub/sub, duplex communication" },
-      ],
-    },
-    {
-      title: "Engineering Practices & Toolchain",
-      subtitle: "Testing, deployment automation, and performance profiling",
-      iconName: "Cpu",
-      skills: [
-        { name: "Git & GitHub Actions CI/CD", level: 92, note: "Branch protection, automated testing, releases" },
-        { name: "Docker & Containerization", level: 85, note: "Multi-stage builds, compose environments" },
-        { name: "Web Vitals & Performance", level: 94, note: "LCP/INP tuning, zero CLS, bundle splitting" },
-        { name: "Accessibility (WCAG 2.1 AA)", level: 90, note: "Focus rings, aria-roles, 4.5:1 contrast, keyboard flow" },
-      ],
-    },
-  ] as SkillCategory[],
+  ] as ExperienceItem[],
 
-  milestones: [
+  skills: [
     {
-      period: "2026 – Present",
-      title: "Interactive Graphics & Spatial Systems",
-      organization: "Creative Systems",
-      description:
-        "Expanded into GPU-accelerated computing, mathematical orbital models, and real-time GLSL rendering. Pushing browser capabilities to deliver console-grade web experiences.",
-      tags: ["WebGL", "Three.js", "GLSL Shaders", "Creative Tech"],
+      category: "Languages",
+      items: ["C", "C++", "Python", "JavaScript"],
     },
     {
-      period: "2025",
-      title: "Full-Stack Tooling & Audio Intelligence",
-      organization: "Engineering Systems",
-      description:
-        "Architected automated developer workflows, AST static auditing engines, and explored real-time anti-spoofing audio classification models using spectral feature processing.",
-      tags: ["Distributed Systems", "FastAPI", "Audio DSP", "Developer Tooling"],
+      category: "Development",
+      items: ["React", "Node.js", "Express", "FastAPI"],
     },
     {
-      period: "Foundations",
-      title: "Core Computer Science & Design Rigor",
-      organization: "Academic & Open-Source",
-      description:
-        "Cultivated rigorous foundations in Data Structures, Algorithms, UI/UX interaction psychology, and modern web specifications. Active contributor in open-source GitHub ecosystems.",
-      tags: ["Algorithms", "Clean Code", "Design Systems"],
+      category: "Databases",
+      items: ["MongoDB", "PostgreSQL"],
     },
-  ] as Milestone[],
+    {
+      category: "AI/ML",
+      items: ["PyTorch", "Scikit-learn", "Deep Learning", "Computer Vision"],
+    },
+    {
+      category: "Tools",
+      items: ["Git", "Docker", "Linux", "AWS"],
+    },
+  ] as SkillGroup[],
+
+  research: {
+    interests: [
+      "Medical Image Analysis & Clinical Decision Support",
+      "Transfer Learning & Feature Representation Efficiency",
+      "Hybrid Content-Collaborative Recommender Systems",
+      "Audio Anti-Spoofing & Spectral Anomaly Detection",
+    ],
+    selectedWork: [
+      {
+        title: "Deep Transfer Learning for Tuberculosis Screening on Chest Radiographs",
+        domain: "Computer Vision · Healthcare AI",
+        abstract:
+          "Investigated pretrained convolutional feature extractors and domain-calibrated augmentation strategies to improve thoracic tuberculosis classification accuracy while visualizing clinical region attention through Grad-CAM saliency.",
+        keywords: ["PyTorch", "Transfer Learning", "Chest X-Ray", "Grad-CAM"],
+      },
+      {
+        title: "Hybrid Semantic & Behavioral Feature Fusion for Media Recommendations",
+        domain: "Machine Learning · Information Retrieval",
+        abstract:
+          "Evaluated sparse-dense feature blending across content embeddings and user affinity signals to mitigate cold-start degradation and improve top-K recommendation diversity.",
+        keywords: ["Scikit-learn", "Cosine Similarity", "Cold-Start", "Retrieval"],
+      },
+    ] as ResearchWork[],
+  },
+
+  contact: {
+    github: "https://github.com/sajal_porey",
+    linkedin: "https://www.linkedin.com/in/sajal-p-786263325/",
+    email: "sajal.porey20@gmail.com",
+  },
 }
