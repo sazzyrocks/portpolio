@@ -25,6 +25,7 @@ interface DeepBlueCanvasProps {
   onCreated: () => void
   onKoiPhaseChange: (phase: KoiPhase) => void
   onWaterSplash: (intensity: number) => void
+  onFrogCroak: (pitchScale: number) => void
   onDiveStartWaterCross: () => void
   onDiveComplete: () => void
   onUnderwaterProgress: (val: number) => void
@@ -38,6 +39,7 @@ const DeepBlueCanvas: React.FC<DeepBlueCanvasProps> = ({
   onCreated,
   onKoiPhaseChange,
   onWaterSplash,
+  onFrogCroak,
   onDiveStartWaterCross,
   onDiveComplete,
   onUnderwaterProgress,
@@ -81,6 +83,8 @@ const DeepBlueCanvas: React.FC<DeepBlueCanvasProps> = ({
             reducedMotion={reducedMotion}
             isUnderwater={underwaterVal}
             simulationRef={simulationRef}
+            onFrogCroak={onFrogCroak}
+            onFrogHopSplash={onWaterSplash}
           />
 
           <WaterSurface

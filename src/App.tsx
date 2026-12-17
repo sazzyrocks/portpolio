@@ -27,7 +27,7 @@ const DeepBlueCanvas = lazy(() => import("./components/DeepBlueCanvas"))
 export function App() {
   const capability = useDeviceCapability()
   const reducedMotion = useReducedMotion()
-  const { muted, underwater, toggleMute, setUnderwater, playSplash } = useWaterAudio()
+  const { muted, underwater, toggleMute, setUnderwater, playSplash, playFrogCroak } = useWaterAudio()
 
   const [isLoading, setIsLoading] = useState<boolean>(capability.supportsWebGL)
   const [mode, setMode] = useState<ExperienceMode>(
@@ -96,6 +96,13 @@ export function App() {
     [playSplash]
   )
 
+  const handleFrogCroak = useCallback(
+    (pitchScale: number) => {
+      playFrogCroak(pitchScale)
+    },
+    [playFrogCroak]
+  )
+
   return (
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-dvh bg-abyss text-ivory">
@@ -112,6 +119,7 @@ export function App() {
               onCreated={handleCanvasCreated}
               onKoiPhaseChange={handleKoiPhaseChange}
               onWaterSplash={handleWaterSplash}
+              onFrogCroak={handleFrogCroak}
               onDiveStartWaterCross={handleDiveStartWaterCross}
               onDiveComplete={handleDiveComplete}
               onUnderwaterProgress={setUnderwaterVal}

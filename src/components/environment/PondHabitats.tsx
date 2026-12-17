@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import { useFrame } from "@react-three/fiber"
 import { useGLTF } from "@react-three/drei"
 import * as THREE from "three"
@@ -6,12 +6,15 @@ import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js"
 import { getTerrainElevation } from "./terrainHeight"
 import type { WaterSimulation } from "./WaterSimulation"
 import { worldToWaterUV } from "./WaterSurface"
+import { FrogHabitats, type FrogSpot } from "./FrogHabitats"
 
 interface PondHabitatsProps {
   tier: "high" | "medium" | "low"
   reducedMotion: boolean
   isUnderwater: number
   simulationRef: React.MutableRefObject<WaterSimulation | null>
+  onFrogCroak?: (pitchScale: number) => void
+  onFrogHopSplash?: (intensity: number) => void
 }
 
 interface CompanionFishSpec {
@@ -121,8 +124,11 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
   reducedMotion,
   isUnderwater,
   simulationRef,
+  onFrogCroak,
+  onFrogHopSplash,
 }) => {
   const { scene: koiSource, animations: koiAnimations } = useGLTF("/models/koi.glb")
+  const [lilySpots, setLilySpots] = useState<FrogSpot[]>([])
 
   const lilyRef = useRef<THREE.InstancedMesh | null>(null)
   const lotusRef = useRef<THREE.InstancedMesh | null>(null)
@@ -284,6 +290,7 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
 
       let lPlaced = 0
       let fPlaced = 0
+      const placedPads: FrogSpot[] = []
       for (let i = 0; i < counts.lilies * 4 && lPlaced < counts.lilies; i++) {
         const cove = coveCenters[i % coveCenters.length]
         const angle = (i * 2.39996) % (Math.PI * 2)
@@ -306,6 +313,8 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
             dummy.updateMatrix()
             lotusRef.current.setMatrixAt(fPlaced, dummy.matrix)
             fPlaced++
+          } else if (padScale > 0.56) {
+            placedPads.push({ x, z, scale: padScale })
           }
           lPlaced++
         }
@@ -314,6 +323,7 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       lilyRef.current.instanceMatrix.needsUpdate = true
       lotusRef.current.count = fPlaced
       lotusRef.current.instanceMatrix.needsUpdate = true
+      setLilySpots(placedPads)
     }
 
     // 2. Shoreline reeds & cattails around shallow water margin
@@ -574,6 +584,16 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       {/* Floating Lily Pads & Lotus Blossoms */}
       <instancedMesh ref={lilyRef} args={[lilyGeo, lilyMat, counts.lilies]} receiveShadow />
       <instancedMesh ref={lotusRef} args={[lotusGeo, lotusMat, counts.lotuses]} castShadow />
+
+      {/* Articulated Pond Frogs on Lily Pads */}
+      <FrogHabitats
+        spots={lilySpots}
+        reducedMotion={reducedMotion}
+        isUnderwater={isUnderwater}
+        simulationRef={simulationRef}
+        onFrogCroak={onFrogCroak}
+        onFrogHopSplash={onFrogHopSplash}
+      />
 
       {/* Shoreline Reeds & Cattails */}
       <instancedMesh ref={reedRef} args={[reedGeo, reedMat, counts.reeds]} castShadow />
