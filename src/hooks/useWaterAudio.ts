@@ -289,11 +289,72 @@ export function useWaterAudio() {
     [unlockAudio]
   )
 
+  const playFrogCroak = useCallback(
+    async (pitchScale = 1.0) => {
+      if (mutedRef.current) return
+      const ok = await unlockAudio()
+      const ctx = ctxRef.current
+      const filter = underwaterFilterRef.current
+      if (!ok || !ctx || !filter || ctx.state !== "running") return
+
+      const now = ctx.currentTime
+
+      const triggerSyllable = (startOffset: number, dur: number, fStart: number, fEnd: number, centerHz: number) => {
+        const t0 = now + startOffset
+
+        const carrier = ctx.createOscillator()
+        carrier.type = "sawtooth"
+        carrier.frequency.setValueAtTime(fStart * pitchScale, t0)
+        carrier.frequency.exponentialRampToValueAtTime(fEnd * pitchScale, t0 + dur)
+
+        // Unipolar vocal-cord pulse trill (~28Hz) modulating amplitude cleanly (0.15 .. 1.0)
+        const trillGain = ctx.createGain()
+        trillGain.gain.setValueAtTime(0.58, t0)
+
+        const pulse = ctx.createOscillator()
+        pulse.type = "sine"
+        pulse.frequency.setValueAtTime(28, t0)
+        const pulseDepth = ctx.createGain()
+        pulseDepth.gain.value = 0.42
+
+        const bandpass = ctx.createBiquadFilter()
+        bandpass.type = "bandpass"
+        bandpass.frequency.setValueAtTime(centerHz * pitchScale, t0)
+        bandpass.Q.value = 2.6
+
+        const env = ctx.createGain()
+        env.gain.setValueAtTime(0.001, t0)
+        env.gain.linearRampToValueAtTime(0.36, t0 + 0.018)
+        env.gain.setValueAtTime(0.32, t0 + dur * 0.65)
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+
+        pulse.connect(pulseDepth)
+        pulseDepth.connect(trillGain.gain)
+
+        carrier.connect(bandpass)
+        bandpass.connect(trillGain)
+        trillGain.connect(env)
+        env.connect(filter)
+
+        carrier.start(t0)
+        pulse.start(t0)
+        carrier.stop(t0 + dur + 0.02)
+        pulse.stop(t0 + dur + 0.02)
+      }
+
+      // Natural two-syllable "rib-bit"
+      triggerSyllable(0, 0.095, 118, 92, 500)
+      triggerSyllable(0.145, 0.14, 134, 102, 580)
+    },
+    [unlockAudio]
+  )
+
   return {
     muted,
     underwater,
     toggleMute,
     setUnderwater,
     playSplash,
+    playFrogCroak,
   }
 }
