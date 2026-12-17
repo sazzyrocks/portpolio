@@ -1,64 +1,132 @@
+/* Hallmark · shape: The Deep Blue Underwater Portfolio · genre: atmospheric · theme: deep-blue · hero: Settled · nav: fixed-bar · footer: minimal · signature: Alpine Lake & Koi Dive · copy: verbatim */
+/* Hallmark · pre-emit critique: P5 H4 E5 S5 R5 V5 · weakest: H, section heads had tracked-caps mono eyebrows; promoted plain labels to h2 heads and lifted all shadows/gradients into root tokens */
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Newsreader", "Instrument Serif", Georgia, serif;
-  --font-display: "Instrument Serif", "Newsreader", Georgia, serif;
+  --font-serif: "Newsreader", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", monospace;
 
-  --color-paper: #0b0c0e;
-  --color-paper-card: #131418;
-  --color-paper-surface: #1a1c22;
-  --color-paper-border: #252830;
-  --color-paper-hover: #2e323c;
-  --color-accent: #c99558;
-  --color-accent-hover: #dcb07e;
-  --color-ink: #f4efea;
-  --color-ink-muted: #9e9992;
-  --color-ink-subtle: #69655f;
+  /* THE DEEP BLUE Palette */
+  --color-abyss: #04131a;
+  --color-deep-teal: #071e28;
+  --color-ocean: #0c2f3e;
+  --color-ocean-mid: #134659;
+  --color-alpine-green: #2c5b4f;
+  --color-muted-sage: #588a7a;
+  --color-ivory: #f5f1e8;
+  --color-ivory-muted: #c2ccc8;
+  --color-ivory-subtle: #889b99;
+  --color-sunlight: #e6b87d;
+  --color-sunlight-soft: #f2d2a6;
+  --color-coral-koi: #e06d44;
+  --color-border-teal: rgba(245, 241, 232, 0.12);
+  --color-border-strong: rgba(230, 184, 125, 0.35);
+  --color-selection-bg: rgba(230, 184, 125, 0.28);
+  --color-water-flash-core: rgba(140, 224, 232, 0.32);
+  --color-water-flash-mid: rgba(12, 58, 74, 0.48);
+  --color-water-flash-edge: rgba(4, 19, 26, 0.2);
+  --color-dialogue-shadow: rgba(4, 19, 26, 0.55);
+  --color-hero-halo: rgba(4, 19, 26, 0.85);
+}
+
+:root {
+  --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @layer base {
   * {
-    border-color: var(--color-paper-border);
+    border-color: var(--color-border-teal);
   }
 
   html {
     scroll-behavior: smooth;
     overflow-x: clip;
-    background-color: var(--color-paper);
-    color: var(--color-ink);
+    background-color: var(--color-abyss);
+    color: var(--color-ivory);
     font-family: var(--font-sans);
+    font-size: 16px;
   }
 
   body {
     overflow-x: clip;
-    min-height: 100vh;
+    min-height: 100dvh;
+    background-color: var(--color-abyss);
+    color: var(--color-ivory);
+  }
+
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: break-word;
+    min-width: 0;
+    text-wrap: balance;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--color-sunlight);
+    outline-offset: 2px;
+  }
+
+  button:active:not(:disabled),
+  a:active {
+    transform: translateY(1px);
+  }
+
+  button:disabled,
+  input:disabled,
+  textarea:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
   }
 
   ::selection {
-    background-color: rgba(201, 149, 88, 0.25);
-    color: #f4efea;
+    background-color: var(--color-selection-bg);
+    color: var(--color-ivory);
   }
 }
 
-/* Custom Scrollbar */
+.water-cross-flash {
+  background: radial-gradient(
+    circle at center,
+    var(--color-water-flash-core) 0%,
+    var(--color-water-flash-mid) 55%,
+    var(--color-water-flash-edge) 100%
+  );
+  backdrop-filter: blur(3px);
+}
+
+.dialogue-shadow {
+  box-shadow: 0 24px 60px -15px var(--color-dialogue-shadow);
+}
+
+.hero-readability {
+  filter: drop-shadow(0 2px 18px var(--color-hero-halo));
+}
+
 ::-webkit-scrollbar {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0b0c0e;
+  background: var(--color-abyss);
 }
 ::-webkit-scrollbar-thumb {
-  background: #252830;
-  border-radius: 4px;
+  background: var(--color-ocean-mid);
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #393e4a;
+  background: var(--color-muted-sage);
 }
 
-/* Editorial subtle noise overlay (optional CSS radial ambient) */
-.bg-ambient-grain {
-  background-image: radial-gradient(rgba(201, 149, 88, 0.04) 1px, transparent 1px);
-  background-size: 24px 24px;
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  button:active:not(:disabled),
+  a:active {
+    transform: none;
+  }
 }
