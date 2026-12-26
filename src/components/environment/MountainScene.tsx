@@ -2,13 +2,15 @@ import React, { useEffect, useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import { terrainVertexShader, terrainFragmentShader } from "../../shaders/terrain.glsl"
-import { getTerrainElevation, SUN_DIRECTION } from "./terrainHeight"
+import { ATMOSPHERE_PRESETS, getTerrainElevation, SUN_DIRECTION } from "./terrainHeight"
+import type { TimeOfDay } from "./ShorelineLandmarks"
 
 interface MountainSceneProps {
   isUnderwater: number // 0 = above water, 1 = submerged
+  timeOfDay: TimeOfDay
 }
 
-export const MountainScene: React.FC<MountainSceneProps> = ({ isUnderwater }) => {
+export const MountainScene: React.FC<MountainSceneProps> = ({ isUnderwater, timeOfDay }) => {
   const boulderMeshRef = useRef<THREE.InstancedMesh | null>(null)
 
   // High-resolution procedural alpine basin & surrounding mountain geometry
@@ -115,8 +117,24 @@ export const MountainScene: React.FC<MountainSceneProps> = ({ isUnderwater }) =>
     }
   }, [terrainGeometry, terrainMaterial, boulderGeometry, boulderMaterial])
 
+  const targetSunDir = useMemo(() => new THREE.Vector3(), [])
+  const targetSunCol = useMemo(() => new THREE.Color(), [])
+  const targetSkyCol = useMemo(() => new THREE.Color(), [])
+  const targetFogCol = useMemo(() => new THREE.Color(), [])
+
   useFrame((_, delta) => {
+    const dt = Math.min(1, delta * 3.5)
+    const preset = ATMOSPHERE_PRESETS[timeOfDay]
+    targetSunDir.set(...preset.sunDir).normalize()
+    targetSunCol.set(preset.sunColor)
+    targetSkyCol.set(preset.skyTop)
+    targetFogCol.set(preset.skyFog)
+
     terrainMaterial.uniforms.uTime.value += delta
+    terrainMaterial.uniforms.uSunDirection.value.lerp(targetSunDir, dt).normalize()
+    terrainMaterial.uniforms.uSunColor.value.lerp(targetSunCol, dt)
+    terrainMaterial.uniforms.uSkyColor.value.lerp(targetSkyCol, dt)
+    terrainMaterial.uniforms.uFogColor.value.lerp(targetFogCol, dt)
     terrainMaterial.uniforms.uIsUnderwater.value = THREE.MathUtils.lerp(
       terrainMaterial.uniforms.uIsUnderwater.value,
       isUnderwater,
