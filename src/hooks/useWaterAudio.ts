@@ -39,29 +39,24 @@ export function useWaterAudio() {
     underwaterFilterRef.current = filter
 
     const master = ctx.createGain()
-    master.gain.value = mutedRef.current ? 0 : 0.72
+    master.gain.value = mutedRef.current ? 0 : 0.55
     masterGainRef.current = master
 
     filter.connect(master)
     master.connect(ctx.destination)
 
-    // 1. Seamless 4-second warm pink/brown noise loop for alpine lake shore & breeze
+    // 1. Seamless 4-second deep, hiss-free lake lapping buffer (low-passed warm roll-off)
     const duration = 4
     const bufferSize = ctx.sampleRate * duration
     const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
     const output = noiseBuffer.getChannelData(0)
-    let b0 = 0
-    let b1 = 0
-    let b2 = 0
+    let brown = 0
     for (let i = 0; i < bufferSize; i++) {
       const white = Math.random() * 2 - 1
-      b0 = 0.99765 * b0 + white * 0.099046
-      b1 = 0.963 * b1 + white * 0.2965164
-      b2 = 0.57 * b2 + white * 1.0526913
-      output[i] = (b0 + b1 + b2 + white * 0.1848) * 0.16
+      brown = (brown + 0.02 * white) / 1.02
+      output[i] = brown * 0.45
     }
-    // Smooth loop edge crossfade to prevent click at 4s boundary
-    const fadeSamples = Math.floor(ctx.sampleRate * 0.08)
+    const fadeSamples = Math.floor(ctx.sampleRate * 0.12)
     for (let i = 0; i < fadeSamples; i++) {
       const t = i / fadeSamples
       const endIdx = bufferSize - fadeSamples + i
@@ -74,17 +69,17 @@ export function useWaterAudio() {
 
     const waterShape = ctx.createBiquadFilter()
     waterShape.type = "lowpass"
-    waterShape.frequency.value = 780
-    waterShape.Q.value = 0.5
+    waterShape.frequency.value = 260
+    waterShape.Q.value = 0.35
 
     const waterGain = ctx.createGain()
-    waterGain.gain.value = 0.42
+    waterGain.gain.value = 0.09
 
-    // Slow shoreline wave swell LFO
+    // Very gentle shoreline swell LFO
     const swellLfo = ctx.createOscillator()
-    swellLfo.frequency.value = 0.16
+    swellLfo.frequency.value = 0.12
     const swellDepth = ctx.createGain()
-    swellDepth.gain.value = 0.16
+    swellDepth.gain.value = 0.04
     swellLfo.connect(swellDepth)
     swellDepth.connect(waterGain.gain)
 
@@ -92,26 +87,16 @@ export function useWaterAudio() {
     waterShape.connect(waterGain)
     waterGain.connect(filter)
 
-    // 2. High-altitude gentle breeze whisper layer
-    const breezeNoise = ctx.createBufferSource()
-    breezeNoise.buffer = noiseBuffer
-    breezeNoise.loop = true
-
-    const breezeBand = ctx.createBiquadFilter()
-    breezeBand.type = "bandpass"
-    breezeBand.frequency.value = 1150
-    breezeBand.Q.value = 0.7
-
-    const breezeGain = ctx.createGain()
-    breezeGain.gain.value = 0.14
-
-    breezeNoise.connect(breezeBand)
-    breezeBand.connect(breezeGain)
-    breezeGain.connect(filter)
-
-    // 3. Soft peaceful ambient harmonic drone (D3 + A3 fifth, warm & low)
+    // 2. Peaceful meditative ambient harmonic pad (D3 + A3 + E4 open chord, zero static)
     const padGain = ctx.createGain()
-    padGain.gain.value = 0.032
+    padGain.gain.value = 0.036
+
+    const padLfo = ctx.createOscillator()
+    padLfo.frequency.value = 0.08
+    const padLfoDepth = ctx.createGain()
+    padLfoDepth.gain.value = 0.014
+    padLfo.connect(padLfoDepth)
+    padLfoDepth.connect(padGain.gain)
 
     const padOsc1 = ctx.createOscillator()
     padOsc1.type = "sine"
@@ -121,15 +106,25 @@ export function useWaterAudio() {
     padOsc2.type = "sine"
     padOsc2.frequency.value = 220.0 // A3
 
+    const padOsc3 = ctx.createOscillator()
+    padOsc3.type = "sine"
+    padOsc3.frequency.value = 329.63 // E4
+
+    const osc3Gain = ctx.createGain()
+    osc3Gain.gain.value = 0.45
+
     padOsc1.connect(padGain)
     padOsc2.connect(padGain)
+    padOsc3.connect(osc3Gain)
+    osc3Gain.connect(padGain)
     padGain.connect(filter)
 
     waterNoise.start()
     swellLfo.start()
-    breezeNoise.start()
+    padLfo.start()
     padOsc1.start()
     padOsc2.start()
+    padOsc3.start()
 
     isInitializedRef.current = true
   }, [])
@@ -153,7 +148,7 @@ export function useWaterAudio() {
     if (!mutedRef.current && ctx.state === "running") {
       const now = ctx.currentTime
       master.gain.cancelScheduledValues(now)
-      master.gain.setTargetAtTime(0.72, now, 0.12)
+      master.gain.setTargetAtTime(0.55, now, 0.12)
       return true
     }
     return false
@@ -215,7 +210,7 @@ export function useWaterAudio() {
     setMuted(nextMuted)
     const now = ctx.currentTime
     master.gain.cancelScheduledValues(now)
-    master.gain.setTargetAtTime(nextMuted ? 0 : 0.72, now, 0.12)
+    master.gain.setTargetAtTime(nextMuted ? 0 : 0.55, now, 0.12)
   }, [initAudio])
 
   const setUnderwater = useCallback(
