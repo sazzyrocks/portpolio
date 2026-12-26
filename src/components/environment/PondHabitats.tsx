@@ -13,6 +13,7 @@ interface PondHabitatsProps {
   reducedMotion: boolean
   isUnderwater: number
   simulationRef: React.MutableRefObject<WaterSimulation | null>
+  cursorAttractRef?: React.MutableRefObject<{ x: number; z: number; time: number }>
   onFrogCroak?: (pitchScale: number) => void
   onFrogHopSplash?: (intensity: number) => void
 }
@@ -124,6 +125,7 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
   reducedMotion,
   isUnderwater,
   simulationRef,
+  cursorAttractRef,
   onFrogCroak,
   onFrogHopSplash,
 }) => {
@@ -525,20 +527,29 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
     const t = swayUniforms.uTime.value
     wakeClockRef.current += dt
 
-    // Animate companion Koi school
+    // Animate companion Koi school (curiously attracted toward recent water ripples)
+    const attract = cursorAttractRef?.current
+    const isAttracted = attract && performance.now() - attract.time < 2200 && isUnderwater < 0.4
+
     companionMixers.forEach(({ spec, object, mixer }) => {
       mixer.update(reducedMotion ? dt * 0.35 : dt)
       const angle = t * spec.speed + spec.phase
-      const x = spec.centerX + Math.cos(angle) * spec.radiusX
-      const z = spec.centerZ + Math.sin(angle * 0.85) * spec.radiusZ
+      let x = spec.centerX + Math.cos(angle) * spec.radiusX
+      let z = spec.centerZ + Math.sin(angle * 0.85) * spec.radiusZ
       const y = spec.depthY + Math.sin(t * 0.9 + spec.phase) * 0.16
 
-      const nextAngle = angle + 0.04
-      const nx = spec.centerX + Math.cos(nextAngle) * spec.radiusX
-      const nz = spec.centerZ + Math.sin(nextAngle * 0.85) * spec.radiusZ
-      const yaw = Math.atan2(nx - x, nz - z)
+      if (isAttracted && attract) {
+        x = THREE.MathUtils.lerp(x, attract.x + Math.cos(spec.phase) * 1.6, 0.28)
+        z = THREE.MathUtils.lerp(z, attract.z + Math.sin(spec.phase) * 1.6, 0.28)
+      }
 
-      object.position.set(x, y, z)
+      const nextX = THREE.MathUtils.lerp(object.position.x, x, Math.min(1, dt * 2.2))
+      const nextZ = THREE.MathUtils.lerp(object.position.z, z, Math.min(1, dt * 2.2))
+      const dx = nextX - object.position.x
+      const dz = nextZ - object.position.z
+      const yaw = Math.hypot(dx, dz) > 0.001 ? Math.atan2(dx, dz) : object.rotation.y
+
+      object.position.set(nextX, y, nextZ)
       object.rotation.set(0, yaw, 0)
       object.scale.setScalar(spec.scale)
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react"
+import React, { useEffect, useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import type { WaterSimulation } from "./WaterSimulation"
@@ -110,7 +110,12 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
     if (!group || frogAgents.length === 0) return
 
     group.visible = isUnderwater < 0.55
-    if (!group.visible) return
+    if (!group.visible) {
+      if (document.body.style.cursor === "pointer") {
+        document.body.style.cursor = "auto"
+      }
+      return
+    }
 
     const dt = Math.min(delta, 0.05)
     const t = state.clock.elapsedTime
@@ -184,6 +189,12 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
       frogGroup.rotation.set(pitch, agent.yaw, 0)
     })
   })
+
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = "auto"
+    }
+  }, [])
 
   if (frogAgents.length === 0) return null
 
