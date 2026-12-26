@@ -11,6 +11,11 @@ import {
 import type { WaterSimulation } from "../environment/WaterSimulation"
 import { worldToWaterUV } from "../environment/WaterSurface"
 
+export const cameraControlState = {
+  transitioning: false,
+  orbitOwned: false,
+}
+
 export type ExperienceMode = "lake" | "diving" | "portfolio"
 
 interface DiveTransitionProps {
@@ -41,7 +46,7 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
   onDiveComplete,
   onUnderwaterProgress,
 }) => {
-  const { camera, scene } = useThree()
+  const { camera } = useThree()
   const bubblesRef = useRef<THREE.InstancedMesh | null>(null)
   const lookTargetRef = useRef(new THREE.Vector3(0, 2.2, -24))
   const underwaterFactorRef = useRef(0)
@@ -170,17 +175,26 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
       const finishDive = () => {
         if (completed) return
         completed = true
+        cameraControlState.transitioning = false
         callbacksRef.current.onDiveComplete?.()
       }
+
+      const initialTarget =
+        camera.userData.freeRoamTarget instanceof THREE.Vector3
+          ? camera.userData.freeRoamTarget
+          : lookTargetRef.current
+
+      cameraControlState.transitioning = true
+      cameraControlState.orbitOwned = false
 
       const tl = gsap.timeline()
       const state = {
         cx: camera.position.x,
         cy: camera.position.y,
         cz: camera.position.z,
-        lx: lookTargetRef.current.x,
-        ly: lookTargetRef.current.y,
-        lz: lookTargetRef.current.z,
+        lx: initialTarget.x,
+        ly: initialTarget.y,
+        lz: initialTarget.z,
         submerge: 0,
       }
 
@@ -244,11 +258,13 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
 
       return () => {
         window.clearTimeout(safetyTimer)
+        cameraControlState.transitioning = false
         tl.kill()
       }
     }
 
     if (mode === "portfolio") {
+      cameraControlState.transitioning = false
       // Ensure underwater camera & visuals are active even if user skipped straight to portfolio
       if (underwaterFactorRef.current < 0.99 || camera.position.y > 0) {
         camera.position.set(0, -2.6, 7.2)
@@ -261,14 +277,20 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
     if (mode === "lake") {
       // Smoothly return above water if user surfaced from portfolio
       if (camera.position.y < 1.0) {
+        cameraControlState.transitioning = true
+        cameraControlState.orbitOwned = false
+        const currentTarget =
+          camera.userData.freeRoamTarget instanceof THREE.Vector3
+            ? camera.userData.freeRoamTarget
+            : lookTargetRef.current
         const tl = gsap.timeline()
         const state = {
           cx: camera.position.x,
           cy: camera.position.y,
           cz: camera.position.z,
-          lx: lookTargetRef.current.x,
-          ly: lookTargetRef.current.y,
-          lz: lookTargetRef.current.z,
+          lx: currentTarget.x,
+          ly: currentTarget.y,
+          lz: currentTarget.z,
           submerge: underwaterFactorRef.current,
         }
         tl.to(state, {
@@ -276,8 +298,8 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
           cy: 3.6,
           cz: 18.0,
           lx: 0,
-          ly: 2.2,
-          lz: -24.0,
+          ly: 2.8,
+          lz: -6.0,
           submerge: 0,
           duration: reducedMotion ? 0.1 : 1.4,
           ease: "power3.out",
@@ -287,8 +309,13 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
             underwaterFactorRef.current = state.submerge
             callbacksRef.current.onUnderwaterProgress?.(state.submerge)
           },
+          onComplete: () => {
+            cameraControlState.transitioning = false
+            camera.userData.syncOrbitTarget = true
+          },
         })
         return () => {
+          cameraControlState.transitioning = false
           tl.kill()
         }
       }
@@ -301,38 +328,27 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
     causticsMat.uniforms.uTime.value += dt
 
     const uw = underwaterFactorRef.current
-    shaftMat.uniforms.uOpacity.value = uw * 0.34
-    causticsMat.uniforms.uOpacity.value = uw * 0.42
+    shaftMat.uniforms.uOpacity.value = uw * 0.28
+    causticsMat.uniforms.uOpacity.value = uw * 0.28
 
-    // Update scene background/fog smoothly when underwater
-    if (uw > 0.02) {
-      const deepColor = new THREE.Color("#051b24")
-      scene.background = deepColor
-      if (!scene.fog || !(scene.fog instanceof THREE.FogExp2)) {
-        scene.fog = new THREE.FogExp2("#051b24", 0.032)
+    // Subtle pointer camera float + scroll-linked underwater depth only when OrbitControls does not own camera
+    const shouldManageCamera =
+      mode === "diving" ||
+      cameraControlState.transitioning ||
+      (mode === "portfolio" && !cameraControlState.orbitOwned)
+
+    if (shouldManageCamera) {
+      if (mode === "portfolio" && !reducedMotion && !cameraControlState.orbitOwned && !cameraControlState.transitioning) {
+        const scrollDepth = scrollProgressRef.current
+        const targetCamY = -2.6 - scrollDepth * 1.55
+        const targetLookY = -1.1 - scrollDepth * 2.1
+        const px = pointerParallaxRef.current.x * 0.45
+        camera.position.x = THREE.MathUtils.lerp(camera.position.x, px, dt * 1.8)
+        camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 2.2)
+        lookTargetRef.current.y = THREE.MathUtils.lerp(lookTargetRef.current.y, targetLookY, dt * 2.2)
       }
-      ;(scene.fog as THREE.FogExp2).density = uw * 0.032
-    } else {
-      scene.background = null
-      scene.fog = null
+      camera.lookAt(lookTargetRef.current)
     }
-
-    // Subtle pointer camera float + scroll-linked underwater depth
-    if (mode === "lake" && !reducedMotion) {
-      const px = pointerParallaxRef.current.x * 0.65
-      const py = pointerParallaxRef.current.y * 0.25
-      camera.position.x = THREE.MathUtils.lerp(camera.position.x, px, dt * 2.2)
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, 3.6 - py, dt * 2.2)
-    } else if (mode === "portfolio" && !reducedMotion) {
-      const scrollDepth = scrollProgressRef.current
-      const targetCamY = -2.6 - scrollDepth * 1.55
-      const targetLookY = -1.1 - scrollDepth * 2.1
-      const px = pointerParallaxRef.current.x * 0.45
-      camera.position.x = THREE.MathUtils.lerp(camera.position.x, px, dt * 1.8)
-      camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetCamY, dt * 2.2)
-      lookTargetRef.current.y = THREE.MathUtils.lerp(lookTargetRef.current.y, targetLookY, dt * 2.2)
-    }
-    camera.lookAt(lookTargetRef.current)
 
     // Animate rising underwater bubbles when submerged
     const mesh = bubblesRef.current
