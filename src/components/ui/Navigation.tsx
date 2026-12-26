@@ -1,11 +1,13 @@
 import React, { useState } from "react"
-import { Menu, X, Compass } from "lucide-react"
+import { Menu, X, Compass, Waves } from "lucide-react"
 import { SoundController } from "./SoundController"
 
 interface NavigationProps {
   muted: boolean
   underwater: boolean
+  freeSwim: boolean
   onToggleSound: () => void
+  onToggleFreeSwim: () => void
   onReturnToLake: () => void
 }
 
@@ -21,7 +23,9 @@ const LINKS = [
 export const Navigation: React.FC<NavigationProps> = ({
   muted,
   underwater,
+  freeSwim,
   onToggleSound,
+  onToggleFreeSwim,
   onReturnToLake,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -63,6 +67,16 @@ export const Navigation: React.FC<NavigationProps> = ({
 
           <button
             type="button"
+            onClick={onToggleFreeSwim}
+            aria-pressed={freeSwim}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 min-h-10 rounded-full bg-ocean-mid/75 hover:bg-ocean-mid border border-ivory/15 text-xs font-medium text-ivory cursor-pointer transition-colors"
+          >
+            <Waves className="w-3.5 h-3.5 text-sunlight" />
+            <span>{freeSwim ? "Back to portfolio" : "Free swim"}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={onReturnToLake}
             className="hidden sm:inline-flex items-center gap-1.5 px-3.5 min-h-10 rounded-full bg-ocean/75 hover:bg-ocean-mid border border-ivory/15 text-xs font-medium text-ivory cursor-pointer transition-colors"
           >
@@ -93,17 +107,30 @@ export const Navigation: React.FC<NavigationProps> = ({
               {link.label}
             </button>
           ))}
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false)
-              onReturnToLake()
-            }}
-            className="w-full mt-2 py-2.5 rounded-full bg-ocean text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Compass className="w-4 h-4 text-sunlight" />
-            <span>Surface to Lake</span>
-          </button>
+          <div className="grid grid-cols-2 gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false)
+                onToggleFreeSwim()
+              }}
+              className="py-2.5 rounded-full bg-ocean-mid text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Waves className="w-4 h-4 text-sunlight" />
+              <span>{freeSwim ? "Portfolio" : "Free swim"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false)
+                onReturnToLake()
+              }}
+              className="py-2.5 rounded-full bg-ocean text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Compass className="w-4 h-4 text-sunlight" />
+              <span>Surface to Lake</span>
+            </button>
+          </div>
         </div>
       )}
     </header>
