@@ -104,3 +104,66 @@ export function getTerrainElevation(x: number, z: number): number {
 
 export const SUN_DIRECTION: [number, number, number] = [0.28, 0.34, -0.9]
 export const LAKE_RADIUS = 26
+
+export type AtmosphereTime = "morning" | "golden" | "twilight"
+
+export const ATMOSPHERE_PRESETS: Record<
+  AtmosphereTime,
+  {
+    sunDir: [number, number, number]
+    sunColor: string
+    sunIntensity: number
+    skyFog: string
+    skyTop: string
+    hemiSky: string
+    hemiGround: string
+    hemiIntensity: number
+    turbidity: number
+    rayleigh: number
+    cloudColor: string
+    cloudOpacity: number
+  }
+> = {
+  morning: {
+    sunDir: [0.28, 0.34, -0.9],
+    sunColor: "#ffe2b8",
+    sunIntensity: 2.35,
+    skyFog: "#9bc4cc",
+    skyTop: "#88b7c9",
+    hemiSky: "#b4d5e3",
+    hemiGround: "#1e3a32",
+    hemiIntensity: 0.72,
+    turbidity: 4.5,
+    rayleigh: 1.6,
+    cloudColor: "#f6efe6",
+    cloudOpacity: 0.4,
+  },
+  golden: {
+    sunDir: [0.35, 0.14, -0.92],
+    sunColor: "#ffb978",
+    sunIntensity: 2.65,
+    skyFog: "#c2a288",
+    skyTop: "#d99d73",
+    hemiSky: "#f2c199",
+    hemiGround: "#292c27",
+    hemiIntensity: 0.65,
+    turbidity: 7.2,
+    rayleigh: 2.4,
+    cloudColor: "#f7d4b6",
+    cloudOpacity: 0.44,
+  },
+  twilight: {
+    sunDir: [0.42, 0.03, -0.9],
+    sunColor: "#9eb4d9",
+    sunIntensity: 0.85,
+    skyFog: "#173242",
+    skyTop: "#2c4c63",
+    hemiSky: "#3e627a",
+    hemiGround: "#0c1f24",
+    hemiIntensity: 0.45,
+    turbidity: 2.4,
+    rayleigh: 3.1,
+    cloudColor: "#48687a",
+    cloudOpacity: 0.25,
+  },
+}
