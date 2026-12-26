@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo } from "react"
-import { useFrame } from "@react-three/fiber"
+import React, { useEffect, useMemo, useRef } from "react"
+import { useFrame, useThree } from "@react-three/fiber"
 import { Sky, Environment, Cloud, Clouds } from "@react-three/drei"
 import * as THREE from "three"
 import {
@@ -8,17 +8,34 @@ import {
   mistLayerVertexShader,
   mistLayerFragmentShader,
 } from "../../shaders/volumetricLight.glsl"
-import { SUN_DIRECTION } from "./terrainHeight"
+import type { TimeOfDay } from "./ShorelineLandmarks"
+import { ATMOSPHERE_PRESETS } from "./terrainHeight"
 
 interface AtmosphereProps {
   isUnderwater: number
+  timeOfDay: TimeOfDay
   lowTier?: boolean
 }
 
-export const Atmosphere: React.FC<AtmosphereProps> = ({ isUnderwater, lowTier = false }) => {
+export const Atmosphere: React.FC<AtmosphereProps> = ({
+  isUnderwater,
+  timeOfDay,
+  lowTier = false,
+}) => {
+  const { scene } = useThree()
+  const preset = ATMOSPHERE_PRESETS[timeOfDay]
+  const dirLightRef = useRef<THREE.DirectionalLight | null>(null)
+  const hemiLightRef = useRef<THREE.HemisphereLight | null>(null)
+
+  const underwaterFogColor = useMemo(() => new THREE.Color("#06212c"), [])
+  const surfaceFogColor = useMemo(() => new THREE.Color(preset.skyFog), [preset.skyFog])
   const sunPosition = useMemo<[number, number, number]>(
-    () => [SUN_DIRECTION[0] * 120, SUN_DIRECTION[1] * 120, SUN_DIRECTION[2] * 120],
-    []
+    () => [
+      preset.sunDir[0] * 120,
+      timeOfDay === "twilight" ? -3.2 : preset.sunDir[1] * 120,
+      preset.sunDir[2] * 120,
+    ],
+    [preset.sunDir, timeOfDay]
   )
 
   const godRayMat = useMemo(
@@ -33,7 +50,7 @@ export const Atmosphere: React.FC<AtmosphereProps> = ({ isUnderwater, lowTier = 
         uniforms: {
           uTime: { value: 0 },
           uColor: { value: new THREE.Color("#f6d29c") },
-          uIntensity: { value: 0.22 },
+          uIntensity: { value: 0.2 },
           uFadeSoftness: { value: 1.0 },
         },
       }),
@@ -50,7 +67,7 @@ export const Atmosphere: React.FC<AtmosphereProps> = ({ isUnderwater, lowTier = 
         uniforms: {
           uTime: { value: 0 },
           uColor: { value: new THREE.Color("#dce8ea") },
-          uOpacity: { value: 0.28 },
+          uOpacity: { value: 0.24 },
         },
       }),
     []
@@ -67,33 +84,50 @@ export const Atmosphere: React.FC<AtmosphereProps> = ({ isUnderwater, lowTier = 
     godRayMat.uniforms.uTime.value += delta
     mistMat.uniforms.uTime.value += delta
 
-    // Fade surface mist & sky rays gracefully as camera dives underwater
     const surfaceFactor = Math.max(0, 1 - isUnderwater * 1.15)
-    mistMat.uniforms.uOpacity.value = 0.28 * surfaceFactor
-    godRayMat.uniforms.uFadeSoftness.value = surfaceFactor
+    const rayTimeMult = timeOfDay === "twilight" ? 0.25 : timeOfDay === "golden" ? 1.25 : 1.0
+    mistMat.uniforms.uOpacity.value = 0.24 * surfaceFactor
+    godRayMat.uniforms.uFadeSoftness.value = surfaceFactor * rayTimeMult
+    godRayMat.uniforms.uColor.value.lerp(new THREE.Color(preset.sunColor), Math.min(1, delta * 3))
+
+    if (!(scene.fog instanceof THREE.FogExp2)) {
+      scene.fog = new THREE.FogExp2(surfaceFogColor, 0.004)
+    }
+    const fog = scene.fog
+    fog.color.lerpColors(surfaceFogColor, underwaterFogColor, isUnderwater)
+    fog.density = THREE.MathUtils.lerp(0.0034, 0.022, isUnderwater)
+
+    if (scene.background instanceof THREE.Color) {
+      scene.background.lerpColors(surfaceFogColor, underwaterFogColor, isUnderwater)
+    }
   })
 
   return (
     <group name="alpine-atmosphere">
-      {/* Physical Rayleigh & Mie morning sky */}
       <Sky
         distance={4500}
         sunPosition={sunPosition}
-        turbidity={4.5}
-        rayleigh={1.6}
+        turbidity={preset.turbidity}
+        rayleigh={preset.rayleigh}
         mieCoefficient={0.004}
         mieDirectionalG={0.82}
       />
 
-      {/* Procedural IBL Cubemap for realistic water & Koi PBR highlights */}
-      <Environment preset="dawn" resolution={lowTier ? 128 : 256} frames={1} />
+      <Environment
+        preset={timeOfDay === "twilight" ? "night" : "dawn"}
+        resolution={lowTier ? 128 : 256}
+        frames={1}
+      />
 
-      {/* Warm morning directional sunlight + cool alpine hemisphere fill */}
-      <hemisphereLight args={["#b4d5e3", "#1e3a32", 0.72]} />
+      <hemisphereLight
+        ref={hemiLightRef}
+        args={[preset.hemiSky, preset.hemiGround, preset.hemiIntensity]}
+      />
       <directionalLight
-        position={[28, 36, -68]}
-        intensity={2.4}
-        color="#ffe2b8"
+        ref={dirLightRef}
+        position={[preset.sunDir[0] * 80, Math.max(8, preset.sunDir[1] * 95), preset.sunDir[2] * 80]}
+        intensity={preset.sunIntensity}
+        color={preset.sunColor}
         castShadow={!lowTier}
         shadow-mapSize={[1024, 1024]}
         shadow-camera-near={5}
@@ -104,36 +138,33 @@ export const Atmosphere: React.FC<AtmosphereProps> = ({ isUnderwater, lowTier = 
         shadow-camera-bottom={-35}
       />
 
-      {/* Dynamic alpine clouds */}
       {!lowTier && (
         <Clouds material={THREE.MeshBasicMaterial} limit={60}>
           <Cloud
             segments={16}
             bounds={[32, 5, 12]}
             volume={12}
-            color="#f6efe6"
-            opacity={0.42}
-            speed={0.08}
+            color={preset.cloudColor}
+            opacity={preset.cloudOpacity}
+            speed={0.05}
             position={[-22, 34, -95]}
           />
           <Cloud
             segments={16}
             bounds={[36, 6, 14]}
             volume={14}
-            color="#f8e8d8"
-            opacity={0.38}
-            speed={0.06}
+            color={preset.cloudColor}
+            opacity={preset.cloudOpacity * 0.9}
+            speed={0.04}
             position={[24, 38, -108]}
           />
         </Clouds>
       )}
 
-      {/* Drifting morning valley mist hovering over the far shore */}
       <mesh position={[0, 0.35, -8]} rotation={[-Math.PI / 2, 0, 0]} material={mistMat}>
         <planeGeometry args={[180, 180, 1, 1]} />
       </mesh>
 
-      {/* Volumetric Sunbeams / God Rays pouring through mountain saddle */}
       <group position={[12, 18, -36]} rotation={[0.42, -0.18, 0.25]}>
         <mesh position={[-6, 0, 0]} material={godRayMat}>
           <coneGeometry args={[18, 48, 24, 1, true]} />
