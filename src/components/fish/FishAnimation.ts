@@ -44,6 +44,10 @@ export class FishAnimationController {
     let targetRoll = 0
 
     if (isDivingOrPortfolio) {
+      // Ensure returning to lake later lands directly on the greet pose
+      if (this.elapsed < 5.1) {
+        this.elapsed = 5.1
+      }
       // Gently swim right across the sunlit underwater frame behind the portfolio
       phase = "submerged"
       const t = this.elapsed * 0.42

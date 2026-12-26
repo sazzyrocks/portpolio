@@ -15,7 +15,7 @@ export const FishDialogue: React.FC<FishDialogueProps> = ({ visible, onDiveIn })
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -14, scale: 0.95 }}
           transition={{ duration: 0.45, ease: [0.23, 1, 0.32, 1] }}
-          className="fixed inset-x-4 bottom-8 sm:bottom-12 md:bottom-auto md:top-[22%] md:right-12 md:left-auto z-30 max-w-sm mx-auto md:mx-0 pointer-events-auto"
+          className="fixed inset-x-4 bottom-6 sm:bottom-10 md:bottom-14 md:right-12 md:left-auto z-30 max-w-sm mx-auto md:mx-0 pointer-events-auto"
           role="dialog"
           aria-label="Greeting from the Koi"
         >
