@@ -16,11 +16,11 @@ const ProjectCard: React.FC<ProjectCardProps> = ({ project, index, onInspect }) 
     whileInView={{ opacity: 1, y: 0 }}
     viewport={{ once: true, margin: "-40px" }}
     transition={{ duration: 0.45, delay: index * 0.06, ease: [0.23, 1, 0.32, 1] }}
-    className="flex flex-col justify-between rounded-2xl bg-deep-teal/85 border border-ivory/12 hover:border-sunlight/40 p-6 sm:p-7 transition-colors duration-200"
+    className="underwater-panel flex flex-col justify-between rounded-2xl p-6 sm:p-7 transition-[border-color,box-shadow] duration-300"
   >
     <div className="space-y-4">
       {project.image && (
-        <div className="aspect-16/10 rounded-xl overflow-hidden bg-abyss border border-ivory/10">
+        <div className="aspect-16/10 rounded-xl overflow-hidden bg-abyss/80 border border-waterline/30 shadow-inner">
           <img
             src={project.image}
             alt={`${project.title} preview`}
