@@ -4,7 +4,8 @@ import { useFBO } from "@react-three/drei"
 import * as THREE from "three"
 import { WaterSimulation } from "./WaterSimulation"
 import { waterSurfaceVertexShader, waterSurfaceFragmentShader } from "../../shaders/waterSurface.glsl"
-import { getTerrainElevation, SUN_DIRECTION } from "./terrainHeight"
+import { ATMOSPHERE_PRESETS, getTerrainElevation, SUN_DIRECTION } from "./terrainHeight"
+import type { TimeOfDay } from "./ShorelineLandmarks"
 
 const LAKE_SIZE = 72
 
@@ -12,7 +13,9 @@ interface WaterSurfaceProps {
   simRes: number
   reflectionRes: number
   isUnderwater: number
+  timeOfDay: TimeOfDay
   simulationRef: React.MutableRefObject<WaterSimulation | null>
+  cursorAttractRef?: React.MutableRefObject<{ x: number; z: number; time: number }>
   onWaterSplash?: (worldPos: THREE.Vector3) => void
 }
 
@@ -26,7 +29,9 @@ export const WaterSurface: React.FC<WaterSurfaceProps> = ({
   simRes,
   reflectionRes,
   isUnderwater,
+  timeOfDay,
   simulationRef,
+  cursorAttractRef,
   onWaterSplash,
 }) => {
   const meshRef = useRef<THREE.Mesh | null>(null)
@@ -114,14 +119,32 @@ export const WaterSurface: React.FC<WaterSurfaceProps> = ({
     }
   }, [waterGeometry, waterMaterial])
 
+  const targetSunDir = useMemo(() => new THREE.Vector3(), [])
+  const targetSunCol = useMemo(() => new THREE.Color(), [])
+  const targetFogCol = useMemo(() => new THREE.Color(), [])
+
   useFrame((_, delta) => {
     const mesh = meshRef.current
     if (!mesh) return
+
+    const dt = Math.min(1, delta * 3.5)
+    const preset = ATMOSPHERE_PRESETS[timeOfDay]
+    if (timeOfDay === "twilight") {
+      // Align nocturnal specular highlights with the moon above the valley saddle
+      targetSunDir.set(0.09, 0.30, -0.94).normalize()
+    } else {
+      targetSunDir.set(...preset.sunDir).normalize()
+    }
+    targetSunCol.set(preset.sunColor)
+    targetFogCol.set(preset.skyFog)
 
     // 1. Step GPGPU wave heightfield
     const heightTexture = simulation.step(gl)
     waterMaterial.uniforms.uHeightMap.value = heightTexture
     waterMaterial.uniforms.uTime.value += delta
+    waterMaterial.uniforms.uSunDirection.value.lerp(targetSunDir, dt).normalize()
+    waterMaterial.uniforms.uSunColor.value.lerp(targetSunCol, dt)
+    waterMaterial.uniforms.uFogColor.value.lerp(targetFogCol, dt)
     waterMaterial.uniforms.uIsUnderwater.value = THREE.MathUtils.lerp(
       waterMaterial.uniforms.uIsUnderwater.value,
       isUnderwater,
@@ -172,6 +195,11 @@ export const WaterSurface: React.FC<WaterSurfaceProps> = ({
     if (isUnderwater > 0.5) return
     if (e.uv) {
       simulation.updatePointerUV(e.uv.x, e.uv.y)
+      if (cursorAttractRef) {
+        cursorAttractRef.current.x = e.point.x
+        cursorAttractRef.current.z = e.point.z
+        cursorAttractRef.current.time = performance.now()
+      }
     }
   }
 
@@ -183,6 +211,11 @@ export const WaterSurface: React.FC<WaterSurfaceProps> = ({
     if (isUnderwater > 0.5) return
     if (e.uv) {
       simulation.injectSplash(e.uv.x, e.uv.y, 0.055, 0.34)
+      if (cursorAttractRef) {
+        cursorAttractRef.current.x = e.point.x
+        cursorAttractRef.current.z = e.point.z
+        cursorAttractRef.current.time = performance.now() + 2500
+      }
       onWaterSplash?.(e.point)
     }
   }
