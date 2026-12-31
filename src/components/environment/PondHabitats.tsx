@@ -4,6 +4,7 @@ import { useGLTF } from "@react-three/drei"
 import * as THREE from "three"
 import * as SkeletonUtils from "three/examples/jsm/utils/SkeletonUtils.js"
 import { getTerrainElevation } from "./terrainHeight"
+import { getLilyPadTextures } from "../../utils/proceduralTextures"
 import type { WaterSimulation } from "./WaterSimulation"
 import { worldToWaterUV } from "./WaterSurface"
 import { FrogHabitats, type FrogSpot } from "./FrogHabitats"
@@ -58,9 +59,10 @@ function createLilyPadGeometry(): THREE.BufferGeometry {
 }
 
 function createLotusGeometry(): THREE.BufferGeometry {
-  // Layered petal cup geometry merged cleanly into one buffer
+  // Layered petal cup geometry merged cleanly into one buffer with golden-ivory to blush gradient
   const positions: number[] = []
   const normals: number[] = []
+  const colors: number[] = []
   const indices: number[] = []
 
   const layers = [
@@ -80,6 +82,10 @@ function createLotusGeometry(): THREE.BufferGeometry {
   const posVec = new THREE.Vector3()
   const normVec = new THREE.Vector3()
   const normMat = new THREE.Matrix3()
+  const baseGold = new THREE.Color("#f6dc9b")
+  const petalPink = new THREE.Color("#f2c8c2")
+  const petalTip = new THREE.Color("#fbe5e1")
+  const tmpColor = new THREE.Color()
 
   for (const layer of layers) {
     for (let i = 0; i < layer.count; i++) {
@@ -96,10 +102,18 @@ function createLotusGeometry(): THREE.BufferGeometry {
       const srcPos = tempGeo.attributes.position
       const srcNorm = tempGeo.attributes.normal
       for (let v = 0; v < srcPos.count; v++) {
+        const localY = srcPos.getY(v)
         posVec.fromBufferAttribute(srcPos, v).applyMatrix4(matrix)
         normVec.fromBufferAttribute(srcNorm, v).applyMatrix3(normMat).normalize()
         positions.push(posVec.x, posVec.y, posVec.z)
         normals.push(normVec.x, normVec.y, normVec.z)
+
+        if (localY < 0.35) {
+          tmpColor.copy(baseGold).lerp(petalPink, localY / 0.35)
+        } else {
+          tmpColor.copy(petalPink).lerp(petalTip, (localY - 0.35) / 0.65)
+        }
+        colors.push(tmpColor.r, tmpColor.g, tmpColor.b)
       }
 
       if (tempGeo.index) {
@@ -115,6 +129,7 @@ function createLotusGeometry(): THREE.BufferGeometry {
   const merged = new THREE.BufferGeometry()
   merged.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
   merged.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3))
+  merged.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
   merged.setIndex(indices)
   merged.computeVertexNormals()
   return merged
@@ -151,26 +166,34 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
     return { lilies: 52, lotuses: 15, reeds: 240, cattails: 52, kelp: 200, fish: 4, dragonflies: 6 }
   }, [tier])
 
+  const lilyTextures = useMemo(() => getLilyPadTextures(), [])
+
   // Procedural geometries
   const lilyGeo = useMemo(() => createLilyPadGeometry(), [])
   const lotusGeo = useMemo(() => createLotusGeometry(), [])
   const reedGeo = useMemo(() => {
-    const g = new THREE.PlaneGeometry(0.11, 2.2, 1, 6)
+    const g = new THREE.PlaneGeometry(0.12, 2.2, 1, 6)
     g.translate(0, 1.1, 0)
-    // Gentle arch toward tip
+    // Gentle arch toward tip + baked root AO darkening
     const pos = g.attributes.position
+    const colors = new Float32Array(pos.count * 3)
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i)
       const t = y / 2.2
       pos.setX(i, pos.getX(i) * (1 - t * 0.78))
       pos.setZ(i, Math.pow(t, 2) * 0.25)
+      const ao = 0.42 + t * 0.62
+      colors[i * 3] = ao * 0.92
+      colors[i * 3 + 1] = ao
+      colors[i * 3 + 2] = ao * 0.88
     }
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3))
     g.computeVertexNormals()
     return g
   }, [])
 
   const cattailGeo = useMemo(() => {
-    const g = new THREE.CapsuleGeometry(0.036, 0.22, 4, 8)
+    const g = new THREE.CapsuleGeometry(0.028, 0.2, 4, 8)
     g.translate(0, 1.48, 0.14)
     return g
   }, [])
@@ -179,23 +202,37 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
     const g = new THREE.PlaneGeometry(0.24, 2.6, 1, 8)
     g.translate(0, 1.3, 0)
     const pos = g.attributes.position
+    const colors = new Float32Array(pos.count * 3)
     for (let i = 0; i < pos.count; i++) {
       const y = pos.getY(i)
       const t = y / 2.6
       pos.setX(i, pos.getX(i) * (0.65 + Math.sin(t * Math.PI) * 0.55) + Math.sin(t * 6.0) * 0.08)
+      const ao = 0.58 + t * 0.45
+      colors[i * 3] = ao * 0.9
+      colors[i * 3 + 1] = ao
+      colors[i * 3 + 2] = ao * 0.98
     }
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3))
     g.computeVertexNormals()
     return g
   }, [])
 
-  // Materials with GPU wind / underwater current sway
+  const dragonflyBodyGeo = useMemo(() => new THREE.CapsuleGeometry(0.014, 0.18, 4, 6), [])
+  const dragonflyWingGeo = useMemo(() => new THREE.PlaneGeometry(0.18, 0.045), [])
+
+  // Materials with GPU wind / underwater current sway & procedural PBR detail
   const lilyMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
-      color: "#32644e",
-      roughness: 0.52,
-      metalness: 0.04,
+      color: "#ffffff",
+      map: lilyTextures.map,
+      bumpMap: lilyTextures.bumpMap,
+      bumpScale: 0.06,
+      roughnessMap: lilyTextures.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.02,
       side: THREE.DoubleSide,
     })
+    mat.customProgramCacheKey = () => "pond-lily-bob-v1"
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = swayUniforms.uTime
       shader.vertexShader = shader.vertexShader
@@ -208,12 +245,13 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
         )
     }
     return mat
-  }, [swayUniforms])
+  }, [swayUniforms, lilyTextures])
 
   const lotusMat = useMemo(
     () =>
       new THREE.MeshStandardMaterial({
-        color: "#f2cfc8",
+        color: "#ffffff",
+        vertexColors: true,
         roughness: 0.42,
         metalness: 0.02,
         side: THREE.DoubleSide,
@@ -221,45 +259,57 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
     []
   )
 
-  const reedMat = useMemo(() => {
-    const mat = new THREE.MeshStandardMaterial({
-      color: "#3e6b52",
-      roughness: 0.78,
-      side: THREE.DoubleSide,
-    })
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uTime = swayUniforms.uTime
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uTime;")
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
+  const reedSwayChunk = `#include <begin_vertex>
            float rPhase = instanceMatrix[3][0] * 0.45 + instanceMatrix[3][2] * 0.35;
            float bend = pow(clamp(position.y / 2.2, 0.0, 1.0), 1.6);
            transformed.x += sin(uTime * 1.55 + rPhase) * 0.22 * bend;
            transformed.z += cos(uTime * 1.15 + rPhase) * 0.14 * bend;`
-        )
+
+  const reedMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: "#4a7a5e",
+      vertexColors: true,
+      roughness: 0.78,
+      side: THREE.DoubleSide,
+    })
+    mat.customProgramCacheKey = () => "pond-reed-sway-v1"
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = swayUniforms.uTime
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;")
+        .replace("#include <begin_vertex>", reedSwayChunk)
     }
     return mat
-  }, [swayUniforms])
+  }, [swayUniforms, reedSwayChunk])
 
-  const cattailMat = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: "#5b3b29",
-        roughness: 0.92,
-      }),
-    []
-  )
+  // Share exact same reed sway shader on cattails so heads stay attached to stalks!
+  const cattailMat = useMemo(() => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: "#5b3b29",
+      roughness: 0.94,
+    })
+    mat.customProgramCacheKey = () => "pond-cattail-sway-v1"
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = swayUniforms.uTime
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uTime;")
+        .replace("#include <begin_vertex>", reedSwayChunk)
+    }
+    return mat
+  }, [swayUniforms, reedSwayChunk])
 
   const kelpMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
-      color: "#2b6359",
-      roughness: 0.68,
+      color: "#4ea899",
+      emissive: "#0f3f42",
+      emissiveIntensity: 0.4,
+      vertexColors: true,
+      roughness: 0.65,
       side: THREE.DoubleSide,
       transparent: true,
       opacity: 0.9,
     })
+    mat.customProgramCacheKey = () => "pond-kelp-sway-v1"
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = swayUniforms.uTime
       shader.vertexShader = shader.vertexShader
@@ -276,9 +326,40 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
     return mat
   }, [swayUniforms])
 
+  const dragonflyBodyMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#3f8d88",
+        emissive: "#1a4f4c",
+        emissiveIntensity: 0.45,
+        metalness: 0.72,
+        roughness: 0.22,
+      }),
+    []
+  )
+
+  const dragonflyWingMat = useMemo(
+    () =>
+      new THREE.MeshStandardMaterial({
+        color: "#92bac2",
+        roughness: 0.2,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.28,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    []
+  )
+
   // Populate shoreline habitats organically
   useEffect(() => {
     const dummy = new THREE.Object3D()
+    const tmpColor = new THREE.Color()
+    const lilyTints = ["#cce3d0", "#bad6c1", "#dce8cc", "#add0b5", "#d4e8d2"]
+    const lotusTints = ["#ffffff", "#fce1de", "#f5e9dc", "#f7d4d0"]
+    const reedTints = ["#b5ccb8", "#9ec2a7", "#cad6b8", "#8fb39b"]
+    const kelpTints = ["#80b8ab", "#6da8a0", "#91c2b2", "#5c9691"]
 
     // 1. Lily pads & lotus blossoms clustered in calm shallow shoreline coves
     if (lilyRef.current && lotusRef.current) {
@@ -308,12 +389,16 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
           dummy.scale.set(padScale, 1, padScale)
           dummy.updateMatrix()
           lilyRef.current.setMatrixAt(lPlaced, dummy.matrix)
+          tmpColor.set(lilyTints[lPlaced % lilyTints.length])
+          lilyRef.current.setColorAt(lPlaced, tmpColor)
 
           if (i % 3 === 0 && fPlaced < counts.lotuses) {
             dummy.position.set(x, 0.04, z)
             dummy.scale.setScalar(0.85 + ((i * 0.19) % 0.45))
             dummy.updateMatrix()
             lotusRef.current.setMatrixAt(fPlaced, dummy.matrix)
+            tmpColor.set(lotusTints[fPlaced % lotusTints.length])
+            lotusRef.current.setColorAt(fPlaced, tmpColor)
             fPlaced++
           } else if (padScale > 0.56) {
             placedPads.push({ x, z, scale: padScale })
@@ -323,8 +408,13 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       }
       lilyRef.current.count = lPlaced
       lilyRef.current.instanceMatrix.needsUpdate = true
+      if (lilyRef.current.instanceColor) lilyRef.current.instanceColor.needsUpdate = true
+      lilyRef.current.computeBoundingSphere()
+
       lotusRef.current.count = fPlaced
       lotusRef.current.instanceMatrix.needsUpdate = true
+      if (lotusRef.current.instanceColor) lotusRef.current.instanceColor.needsUpdate = true
+      lotusRef.current.computeBoundingSphere()
       setLilySpots(placedPads)
     }
 
@@ -344,11 +434,13 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
         const y = getTerrainElevation(x, z)
         if (y > -0.55 && y < 0.45) {
           const scale = 0.65 + ((i * 0.43) % 0.65)
-          dummy.position.set(x, y - 0.15, z)
+          dummy.position.set(x, y - 0.3, z)
           dummy.rotation.set((i * 0.13) % 0.12, (i * 2.1) % (Math.PI * 2), 0)
           dummy.scale.set(scale, scale, scale)
           dummy.updateMatrix()
           reedRef.current.setMatrixAt(rPlaced, dummy.matrix)
+          tmpColor.set(reedTints[rPlaced % reedTints.length])
+          reedRef.current.setColorAt(rPlaced, tmpColor)
 
           if (i % 4 === 0 && cPlaced < counts.cattails) {
             cattailRef.current.setMatrixAt(cPlaced, dummy.matrix)
@@ -359,8 +451,12 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       }
       reedRef.current.count = rPlaced
       reedRef.current.instanceMatrix.needsUpdate = true
+      if (reedRef.current.instanceColor) reedRef.current.instanceColor.needsUpdate = true
+      reedRef.current.computeBoundingSphere()
+
       cattailRef.current.count = cPlaced
       cattailRef.current.instanceMatrix.needsUpdate = true
+      cattailRef.current.computeBoundingSphere()
     }
 
     // 3. Submerged aquatic kelp / grass rooted on the lakebed
@@ -380,11 +476,15 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
           dummy.scale.set(scale, scale, scale)
           dummy.updateMatrix()
           kelpRef.current.setMatrixAt(kPlaced, dummy.matrix)
+          tmpColor.set(kelpTints[kPlaced % kelpTints.length])
+          kelpRef.current.setColorAt(kPlaced, tmpColor)
           kPlaced++
         }
       }
       kelpRef.current.count = kPlaced
       kelpRef.current.instanceMatrix.needsUpdate = true
+      if (kelpRef.current.instanceColor) kelpRef.current.instanceColor.needsUpdate = true
+      kelpRef.current.computeBoundingSphere()
     }
   }, [counts])
 
@@ -497,13 +597,32 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       reedGeo.dispose()
       cattailGeo.dispose()
       kelpGeo.dispose()
+      dragonflyBodyGeo.dispose()
+      dragonflyWingGeo.dispose()
       lilyMat.dispose()
       lotusMat.dispose()
       reedMat.dispose()
       cattailMat.dispose()
       kelpMat.dispose()
+      dragonflyBodyMat.dispose()
+      dragonflyWingMat.dispose()
     }
-  }, [lilyGeo, lotusGeo, reedGeo, cattailGeo, kelpGeo, lilyMat, lotusMat, reedMat, cattailMat, kelpMat])
+  }, [
+    lilyGeo,
+    lotusGeo,
+    reedGeo,
+    cattailGeo,
+    kelpGeo,
+    dragonflyBodyGeo,
+    dragonflyWingGeo,
+    lilyMat,
+    lotusMat,
+    reedMat,
+    cattailMat,
+    kelpMat,
+    dragonflyBodyMat,
+    dragonflyWingMat,
+  ])
 
   useEffect(() => {
     return () => {
@@ -554,7 +673,7 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       object.scale.setScalar(spec.scale)
 
       // Subtle occasional surface ripple from shallow swimmers
-      if (isUnderwater < 0.3 && y > -1.45 && wakeClockRef.current > 0.35) {
+      if (!reducedMotion && isUnderwater < 0.3 && y > -1.45 && wakeClockRef.current > 0.35) {
         const [u, v] = worldToWaterUV(x, z)
         simulationRef.current?.injectSplash(u, v, 0.018, 0.025)
       }
@@ -567,26 +686,28 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
     // Animate dragonflies over lily pads (hidden when deep underwater)
     if (dragonflyGroupRef.current) {
       dragonflyGroupRef.current.visible = isUnderwater < 0.55
-      dragonflyGroupRef.current.children.forEach((child, idx) => {
-        const df = dragonflies[idx]
-        if (!df) return
-        const a = t * df.speed + df.phase
-        const x = df.centerX + Math.cos(a) * df.radius
-        const z = df.centerZ + Math.sin(a * 1.3) * df.radius
-        const y = df.baseY + Math.sin(t * 2.8 + df.phase) * 0.12
+      if (!reducedMotion && dragonflyGroupRef.current.visible) {
+        dragonflyGroupRef.current.children.forEach((child, idx) => {
+          const df = dragonflies[idx]
+          if (!df) return
+          const a = t * df.speed + df.phase
+          const x = df.centerX + Math.cos(a) * df.radius
+          const z = df.centerZ + Math.sin(a * 1.3) * df.radius
+          const y = df.baseY + Math.sin(t * 2.8 + df.phase) * 0.12
 
-        const na = a + 0.05
-        const nx = df.centerX + Math.cos(na) * df.radius
-        const nz = df.centerZ + Math.sin(na * 1.3) * df.radius
-        child.position.set(x, y, z)
-        child.rotation.y = Math.atan2(nx - x, nz - z)
+          const na = a + 0.05
+          const nx = df.centerX + Math.cos(na) * df.radius
+          const nz = df.centerZ + Math.sin(na * 1.3) * df.radius
+          child.position.set(x, y, z)
+          child.rotation.y = Math.atan2(nx - x, nz - z)
 
-        // Rapid delicate wing flutter on wing child meshes
-        const wings = child.children[1]
-        if (wings) {
-          wings.rotation.z = Math.sin(t * 38 + idx) * 0.25
-        }
-      })
+          // Rapid delicate wing flutter on wing child group
+          const wings = child.children[1]
+          if (wings) {
+            wings.rotation.z = Math.sin(t * 38 + idx) * 0.25
+          }
+        })
+      }
     }
   })
 
@@ -624,19 +745,10 @@ export const PondHabitats: React.FC<PondHabitatsProps> = ({
       <group ref={dragonflyGroupRef} name="pond-dragonflies">
         {dragonflies.map((df, idx) => (
           <group key={idx} position={[df.centerX, df.baseY, df.centerZ]}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <capsuleGeometry args={[0.014, 0.18, 4, 6]} />
-              <meshStandardMaterial color="#3c7a76" metalness={0.65} roughness={0.25} />
-            </mesh>
+            <mesh rotation={[Math.PI / 2, 0, 0]} geometry={dragonflyBodyGeo} material={dragonflyBodyMat} />
             <group position={[0, 0.015, 0.02]}>
-              <mesh position={[0.09, 0, 0]} rotation={[0, 0.15, 0]}>
-                <planeGeometry args={[0.18, 0.045]} />
-                <meshBasicMaterial color="#e8f6f8" transparent opacity={0.55} side={THREE.DoubleSide} />
-              </mesh>
-              <mesh position={[-0.09, 0, 0]} rotation={[0, -0.15, 0]}>
-                <planeGeometry args={[0.18, 0.045]} />
-                <meshBasicMaterial color="#e8f6f8" transparent opacity={0.55} side={THREE.DoubleSide} />
-              </mesh>
+              <mesh position={[0.09, 0, 0]} rotation={[0, 0.15, 0]} geometry={dragonflyWingGeo} material={dragonflyWingMat} />
+              <mesh position={[-0.09, 0, 0]} rotation={[0, -0.15, 0]} geometry={dragonflyWingGeo} material={dragonflyWingMat} />
             </group>
           </group>
         ))}
