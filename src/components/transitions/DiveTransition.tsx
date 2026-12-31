@@ -47,11 +47,28 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
   onUnderwaterProgress,
 }) => {
   const { camera } = useThree()
+  const effectsGroupRef = useRef<THREE.Group | null>(null)
   const bubblesRef = useRef<THREE.InstancedMesh | null>(null)
   const lookTargetRef = useRef(new THREE.Vector3(0, 2.2, -24))
   const underwaterFactorRef = useRef(0)
+  const lastReportedUwRef = useRef(0)
   const pointerParallaxRef = useRef({ x: 0, y: 0 })
   const scrollProgressRef = useRef(0)
+
+  const reportUnderwater = (val: number) => {
+    const clamped = Math.max(0, Math.min(1, val))
+    const prev = lastReportedUwRef.current
+    const isBoundary = clamped === 0 || clamped === 1
+    if (isBoundary && prev !== clamped) {
+      lastReportedUwRef.current = clamped
+      callbacksRef.current.onUnderwaterProgress?.(clamped)
+      return
+    }
+    if (Math.abs(clamped - prev) >= 0.08) {
+      lastReportedUwRef.current = clamped
+      callbacksRef.current.onUnderwaterProgress?.(clamped)
+    }
+  }
 
   // Keep latest callbacks in a ref so GSAP timelines never restart on parent re-renders
   const callbacksRef = useRef({
@@ -81,9 +98,9 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
   const bubbleGeo = useMemo(() => new THREE.SphereGeometry(1, 10, 10), [])
   const bubbleMat = useMemo(
     () =>
-      new THREE.MeshPhysicalMaterial({
+      new THREE.MeshStandardMaterial({
         color: "#dff6f9",
-        roughness: 0.05,
+        roughness: 0.12,
         metalness: 0.05,
         transparent: true,
         opacity: 0.55,
@@ -165,6 +182,7 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
         camera.position.set(0, -2.6, 7.2)
         lookTargetRef.current.set(0, -1.1, -14)
         underwaterFactorRef.current = 1
+        lastReportedUwRef.current = 1
         callbacksRef.current.onUnderwaterProgress?.(1)
         callbacksRef.current.onDiveStartWaterCross?.()
         callbacksRef.current.onDiveComplete?.()
@@ -204,7 +222,7 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
         camera.position.set(state.cx, state.cy, state.cz)
         lookTargetRef.current.set(state.lx, state.ly, state.lz)
         underwaterFactorRef.current = state.submerge
-        callbacksRef.current.onUnderwaterProgress?.(state.submerge)
+        reportUnderwater(state.submerge)
 
         if (!crossedSurface && state.cy <= 0.05) {
           crossedSurface = true
@@ -270,6 +288,7 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
         camera.position.set(0, -2.6, 7.2)
         lookTargetRef.current.set(0, -1.1, -14.0)
         underwaterFactorRef.current = 1
+        lastReportedUwRef.current = 1
         callbacksRef.current.onUnderwaterProgress?.(1)
       }
     }
@@ -307,10 +326,12 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
             camera.position.set(state.cx, state.cy, state.cz)
             lookTargetRef.current.set(state.lx, state.ly, state.lz)
             underwaterFactorRef.current = state.submerge
-            callbacksRef.current.onUnderwaterProgress?.(state.submerge)
+            reportUnderwater(state.submerge)
           },
           onComplete: () => {
             cameraControlState.transitioning = false
+            underwaterFactorRef.current = 0
+            reportUnderwater(0)
             camera.userData.syncOrbitTarget = true
           },
         })
@@ -324,10 +345,18 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05)
-    shaftMat.uniforms.uTime.value += dt
-    causticsMat.uniforms.uTime.value += dt
-
     const uw = underwaterFactorRef.current
+    const underwaterVisible = uw > 0.01
+
+    if (effectsGroupRef.current) {
+      effectsGroupRef.current.visible = underwaterVisible
+    }
+
+    if (!reducedMotion && underwaterVisible) {
+      shaftMat.uniforms.uTime.value += dt
+      causticsMat.uniforms.uTime.value += dt
+    }
+
     shaftMat.uniforms.uOpacity.value = uw * 0.28
     causticsMat.uniforms.uOpacity.value = uw * 0.28
 
@@ -350,31 +379,34 @@ export const DiveTransition: React.FC<DiveTransitionProps> = ({
       camera.lookAt(lookTargetRef.current)
     }
 
-    // Animate rising underwater bubbles when submerged
+    // Animate rising underwater bubbles only when submerged (skip uploads above water)
     const mesh = bubblesRef.current
     if (mesh) {
-      for (let i = 0; i < bubbles.length; i++) {
-        const b = bubbles[i]
-        if (uw > 0.05) {
-          b.y += b.speed * dt
-          if (b.y > -0.15) {
-            b.y = -6.8
+      const visible = uw > 0.02
+      mesh.visible = visible
+      if (visible) {
+        const t = shaftMat.uniforms.uTime.value
+        for (let i = 0; i < bubbles.length; i++) {
+          const b = bubbles[i]
+          if (!reducedMotion) {
+            b.y += b.speed * dt
+            if (b.y > -0.15) {
+              b.y = -6.8
+            }
           }
-          const wobbleX = Math.sin(shaftMat.uniforms.uTime.value * 1.8 + b.wobblePhase) * 0.14
+          const wobbleX = reducedMotion ? 0 : Math.sin(t * 1.8 + b.wobblePhase) * 0.14
           dummy.position.set(b.x + wobbleX, b.y, b.z)
           dummy.scale.setScalar(b.scale * uw)
-        } else {
-          dummy.scale.setScalar(0)
+          dummy.updateMatrix()
+          mesh.setMatrixAt(i, dummy.matrix)
         }
-        dummy.updateMatrix()
-        mesh.setMatrixAt(i, dummy.matrix)
+        mesh.instanceMatrix.needsUpdate = true
       }
-      mesh.instanceMatrix.needsUpdate = true
     }
   })
 
   return (
-    <group name="underwater-dive-effects">
+    <group ref={effectsGroupRef} name="underwater-dive-effects" visible={false}>
       {/* Rising Instanced Underwater Bubbles */}
       <instancedMesh
         ref={bubblesRef}
