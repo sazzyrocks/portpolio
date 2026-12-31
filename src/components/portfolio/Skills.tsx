@@ -7,7 +7,7 @@ export const Skills: React.FC = () => {
   const [selectedSkill, setSelectedSkill] = useState<string | null>(null)
 
   return (
-    <section id="skills" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10">
+    <section id="skills" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10 scroll-mt-16">
       <div className="max-w-5xl mx-auto">
         <div className="mb-12 space-y-2">
           <h2 className="font-serif text-3xl sm:text-5xl text-ivory font-normal tracking-tight">
@@ -39,6 +39,7 @@ export const Skills: React.FC = () => {
                       <button
                         key={item}
                         type="button"
+                        aria-pressed={isSelected}
                         onClick={() => setSelectedSkill(isSelected ? null : item)}
                         onMouseEnter={() => setSelectedSkill(item)}
                         className={`cursor-pointer px-3.5 py-1.5 rounded-full border text-sm font-medium transition-colors duration-150 ${
