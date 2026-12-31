@@ -24,6 +24,8 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
     const meshRef = useRef<THREE.InstancedMesh | null>(null)
     const ringRef = useRef<THREE.Mesh | null>(null)
     const ringAgeRef = useRef<number>(99)
+    const hasActiveRef = useRef<boolean>(false)
+    const ringActiveRef = useRef<boolean>(false)
 
     const droplets = useMemo<DropletState[]>(
       () =>
@@ -31,7 +33,7 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
           active: false,
           pos: new THREE.Vector3(),
           vel: new THREE.Vector3(),
-          scale: 0.03,
+          scale: 0.015,
           life: 0,
           maxLife: 1,
         })),
@@ -39,15 +41,17 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
     )
 
     const dropletGeo = useMemo(() => new THREE.SphereGeometry(1, 8, 8), [])
+    // Lightweight glossy standard material (no transmission/clearcoat) keeps exact soft look with low GPU cost.
     const dropletMat = useMemo(
       () =>
-        new THREE.MeshPhysicalMaterial({
-          color: "#eef8fa",
-          roughness: 0.08,
-          metalness: 0.05,
+        new THREE.MeshStandardMaterial({
+          color: "#f4fbff",
+          roughness: 0.12,
+          metalness: 0.06,
+          envMapIntensity: 1.45,
           transparent: true,
-          opacity: 0.88,
-          transmission: 0.35,
+          opacity: 0.62,
+          depthWrite: false,
         }),
       []
     )
@@ -66,6 +70,17 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
     )
 
     const dummy = useMemo(() => new THREE.Object3D(), [])
+    const zeroMatrix = useMemo(() => new THREE.Matrix4().makeScale(0, 0, 0), [])
+
+    // Initialize all instances collapsed to scale 0 while keeping mesh visible=true so shaders compile on load (no first-jump hitch).
+    useEffect(() => {
+      const mesh = meshRef.current
+      if (!mesh) return
+      for (let i = 0; i < maxParticles; i++) {
+        mesh.setMatrixAt(i, zeroMatrix)
+      }
+      mesh.instanceMatrix.needsUpdate = true
+    }, [maxParticles, zeroMatrix])
 
     useImperativeHandle(
       ref,
@@ -90,17 +105,22 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
                 (2.4 + Math.random() * 2.6) * strength,
                 Math.sin(angle) * radialSpeed
               )
-              d.scale = (0.018 + Math.random() * 0.032) * Math.min(1.3, strength)
+              d.scale = (0.01 + Math.random() * 0.016) * Math.min(1.2, strength)
               d.life = 0
               d.maxLife = 0.65 + Math.random() * 0.55
               spawned++
             }
           }
 
+          if (spawned > 0) {
+            hasActiveRef.current = true
+          }
+
           if (ringRef.current) {
             ringRef.current.position.set(origin.x, 0.03, origin.z)
             ringRef.current.scale.setScalar(1)
             ringAgeRef.current = 0
+            ringActiveRef.current = true
           }
         },
       }),
@@ -117,47 +137,50 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
     }, [dropletGeo, dropletMat, ringGeo, ringMat])
 
     useFrame((_, delta) => {
+      const dt = Math.min(delta, 0.05)
       const mesh = meshRef.current
-      if (mesh) {
-        const dt = Math.min(delta, 0.05)
+      if (mesh && hasActiveRef.current) {
+        let anyActive = false
         for (let i = 0; i < droplets.length; i++) {
           const d = droplets[i]
-          if (d.active) {
-            d.life += dt
-            d.vel.y -= 9.8 * dt
-            d.vel.multiplyScalar(0.985)
-            d.pos.addScaledVector(d.vel, dt)
+          if (!d.active) continue
 
-            if (d.pos.y < -0.05 || d.life >= d.maxLife) {
-              d.active = false
-              dummy.scale.setScalar(0)
-            } else {
-              const fade = 1 - d.life / d.maxLife
-              dummy.position.copy(d.pos)
-              dummy.scale.set(
-                d.scale * fade,
-                d.scale * fade * (1 + Math.abs(d.vel.y) * 0.14),
-                d.scale * fade
-              )
-            }
+          d.life += dt
+          d.vel.y -= 9.8 * dt
+          d.vel.multiplyScalar(Math.pow(0.985, dt * 60))
+          d.pos.addScaledVector(d.vel, dt)
+
+          if (d.pos.y < -0.05 || d.life >= d.maxLife) {
+            d.active = false
+            mesh.setMatrixAt(i, zeroMatrix)
           } else {
-            dummy.scale.setScalar(0)
+            anyActive = true
+            const fade = 1 - d.life / d.maxLife
+            dummy.position.copy(d.pos)
+            dummy.scale.set(
+              d.scale * fade,
+              d.scale * fade * (1 + Math.abs(d.vel.y) * 0.14),
+              d.scale * fade
+            )
+            dummy.updateMatrix()
+            mesh.setMatrixAt(i, dummy.matrix)
           }
-
-          dummy.updateMatrix()
-          mesh.setMatrixAt(i, dummy.matrix)
         }
         mesh.instanceMatrix.needsUpdate = true
+        hasActiveRef.current = anyActive
       }
 
-      if (ringRef.current && ringAgeRef.current < 1.1) {
-        ringAgeRef.current += delta
-        const p = Math.min(1, ringAgeRef.current / 1.1)
-        const scale = 1 + p * 6.5
-        ringRef.current.scale.setScalar(scale)
-        ringMat.opacity = (1 - p) * 0.52
-      } else {
-        ringMat.opacity = 0
+      if (ringRef.current && ringActiveRef.current) {
+        ringAgeRef.current += dt
+        if (ringAgeRef.current < 1.1) {
+          const p = ringAgeRef.current / 1.1
+          ringRef.current.scale.setScalar(1 + p * 6.5)
+          ringMat.opacity = (1 - p) * 0.52
+        } else {
+          ringMat.opacity = 0
+          ringRef.current.scale.setScalar(0.0001)
+          ringActiveRef.current = false
+        }
       }
     })
 
@@ -171,8 +194,10 @@ export const SplashParticles = forwardRef<SplashParticlesHandle, SplashParticles
         <mesh
           ref={ringRef}
           rotation={[-Math.PI / 2, 0, 0]}
+          scale={[0.0001, 0.0001, 0.0001]}
           geometry={ringGeo}
           material={ringMat}
+          frustumCulled={false}
         />
       </group>
     )
