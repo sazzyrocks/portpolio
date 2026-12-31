@@ -6,7 +6,7 @@ export const Research: React.FC = () => {
   const { research } = PORTFOLIO_DATA
 
   return (
-    <section id="research" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10">
+    <section id="research" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10 scroll-mt-16">
       <div className="max-w-5xl mx-auto">
         <div className="mb-12 space-y-2">
           <h2 className="font-serif text-3xl sm:text-5xl text-ivory font-normal tracking-tight">
@@ -19,18 +19,14 @@ export const Research: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)] gap-10 items-start">
           {/* Research Interests */}
-          <div className="rounded-2xl bg-deep-teal/80 border border-ivory/12 p-6 space-y-4">
+          <div className="underwater-panel rounded-2xl p-6 space-y-4">
             <h3 className="font-serif text-2xl text-ivory">
               Research Interests
             </h3>
-            <ul className="space-y-3 text-sm sm:text-base text-ivory-muted">
+            <ul className="space-y-3 text-sm sm:text-base text-ivory-muted border-l border-muted-sage/50 pl-4">
               {research.interests.map((interest) => (
-                <li key={interest} className="flex items-start gap-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="mt-2 w-1.5 h-1.5 rounded-full bg-muted-sage shrink-0"
-                  />
-                  <span>{interest}</span>
+                <li key={interest} className="leading-relaxed">
+                  {interest}
                 </li>
               ))}
             </ul>
@@ -45,9 +41,9 @@ export const Research: React.FC = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-40px" }}
                 transition={{ duration: 0.45, delay: idx * 0.08, ease: [0.23, 1, 0.32, 1] }}
-                className="rounded-2xl bg-deep-teal/85 border border-ivory/12 p-6 sm:p-7 space-y-3"
+                className="underwater-panel rounded-2xl p-6 sm:p-7 space-y-3"
               >
-                <span className="text-sm font-medium text-sunlight block">
+                <span className="text-xs font-medium tracking-wide text-sunlight block">
                   {paper.domain}
                 </span>
                 <h3 className="font-serif text-2xl text-ivory leading-snug">
