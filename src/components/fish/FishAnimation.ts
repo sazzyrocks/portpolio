@@ -12,14 +12,37 @@ export interface KoiPose {
   justLanded: boolean
 }
 
+function lerpAngle(a: number, b: number, t: number): number {
+  let diff = b - a
+  while (diff > Math.PI) diff -= Math.PI * 2
+  while (diff < -Math.PI) diff += Math.PI * 2
+  return a + diff * t
+}
+
 export class FishAnimationController {
   private elapsed = 0
   private lastY = -1.1
   private breachedTriggered = false
   private landedTriggered = false
   private currentPos = new THREE.Vector3(-4.5, -1.1, -3.5)
-  private nextPos = new THREE.Vector3()
-  private dir = new THREE.Vector3()
+  private currentPitch = 0
+  private currentYaw = 0
+  private currentRoll = 0
+
+  // Reusable scratch objects (zero per-frame allocations)
+  private readonly targetPos = new THREE.Vector3()
+  private readonly nextPos = new THREE.Vector3()
+  private readonly dir = new THREE.Vector3()
+  private readonly poseRot = new THREE.Euler()
+  private readonly pose: KoiPose = {
+    position: this.currentPos,
+    rotation: this.poseRot,
+    phase: "peaceful",
+    clip: "Swim",
+    clipSpeed: 1.0,
+    justBreached: false,
+    justLanded: false,
+  }
 
   public reset(): void {
     this.elapsed = 0
@@ -27,10 +50,14 @@ export class FishAnimationController {
     this.breachedTriggered = false
     this.landedTriggered = false
     this.currentPos.set(-4.5, -1.1, -3.5)
+    this.currentPitch = 0
+    this.currentYaw = 0
+    this.currentRoll = 0
   }
 
   public update(delta: number, isDivingOrPortfolio: boolean, reducedMotion: boolean): KoiPose {
-    this.elapsed += delta
+    const dt = Math.min(Math.max(delta, 0), 0.05)
+    this.elapsed += dt
 
     let phase: KoiPhase = "peaceful"
     let clip: "Swim" | "Jump" = "Swim"
@@ -38,20 +65,17 @@ export class FishAnimationController {
     let justBreached = false
     let justLanded = false
 
-    const targetPos = new THREE.Vector3()
     let targetPitch = 0
     let targetYaw = 0
     let targetRoll = 0
 
     if (isDivingOrPortfolio) {
-      // Ensure returning to lake later lands directly on the greet pose
       if (this.elapsed < 5.1) {
         this.elapsed = 5.1
       }
-      // Gently swim right across the sunlit underwater frame behind the portfolio
       phase = "submerged"
       const t = this.elapsed * 0.42
-      targetPos.set(
+      this.targetPos.set(
         Math.sin(t) * 4.8,
         -1.95 + Math.sin(t * 1.35) * 0.42,
         -3.4 + Math.cos(t * 0.8) * 3.1
@@ -61,54 +85,58 @@ export class FishAnimationController {
         -1.95 + Math.sin((t + 0.05) * 1.35) * 0.42,
         -3.4 + Math.cos((t + 0.05) * 0.8) * 3.1
       )
-      this.dir.subVectors(this.nextPos, targetPos).normalize()
+      this.dir.subVectors(this.nextPos, this.targetPos).normalize()
       targetYaw = Math.atan2(this.dir.x, this.dir.z)
       targetPitch = -Math.asin(THREE.MathUtils.clamp(this.dir.y, -0.8, 0.8))
+      // Gentle natural banking roll along curved underwater path
+      targetRoll = Math.sin(t * 0.9) * 0.14
       clip = "Swim"
       clipSpeed = 0.85
     } else if (reducedMotion) {
-      // Accessible gentle idle right at the water surface
       phase = "greet"
-      targetPos.set(-0.4, 0.15, 7.6)
+      this.targetPos.set(-0.4, 0.15, 7.6)
       targetYaw = 0.35
       targetPitch = -0.15
+      targetRoll = 0
       clip = "Swim"
       clipSpeed = 0.5
     } else if (this.elapsed < 2.2) {
-      // 1. Peaceful underwater cruising
       phase = "peaceful"
       const t = this.elapsed / 2.2
       const angle = -1.9 + t * 1.1
-      targetPos.set(Math.sin(angle) * 5.2, -1.05 + Math.sin(t * Math.PI) * 0.25, 1.5 + Math.cos(angle) * 3.8)
+      this.targetPos.set(
+        Math.sin(angle) * 5.2,
+        -1.05 + Math.sin(t * Math.PI) * 0.25,
+        1.5 + Math.cos(angle) * 3.8
+      )
       targetYaw = Math.atan2(Math.cos(angle) * 5.2, -Math.sin(angle) * 3.8)
       targetPitch = -0.05
+      targetRoll = Math.sin(t * Math.PI) * -0.08
       clip = "Swim"
       clipSpeed = 0.95
     } else if (this.elapsed < 3.7) {
-      // 2. Approach foreground and ascend toward the surface
       phase = "approach"
       const u = (this.elapsed - 2.2) / 1.5
       const smooth = u * u * (3 - 2 * u)
-      targetPos.set(
+      this.targetPos.set(
         THREE.MathUtils.lerp(-3.4, -0.35, smooth),
         THREE.MathUtils.lerp(-0.85, -0.18, smooth),
         THREE.MathUtils.lerp(4.2, 7.3, smooth)
       )
       targetYaw = THREE.MathUtils.lerp(0.85, 0.28, smooth)
       targetPitch = THREE.MathUtils.lerp(-0.1, -0.52, smooth)
+      targetRoll = Math.sin(u * Math.PI) * 0.08
       clip = "Swim"
       clipSpeed = 1.35
     } else if (this.elapsed < 5.05) {
-      // 3. Parabolic breach jump out of the alpine lake
       phase = "breach"
       const u = (this.elapsed - 3.7) / 1.35
       const arc = Math.sin(u * Math.PI)
       const y = -0.18 + arc * 2.25
       const z = THREE.MathUtils.lerp(7.3, 8.2, u)
       const x = THREE.MathUtils.lerp(-0.35, 0.15, u)
-      targetPos.set(x, y, z)
+      this.targetPos.set(x, y, z)
 
-      // Pitch aligns cleanly along jump velocity derivative
       const dy = Math.cos(u * Math.PI) * 2.25
       targetPitch = -Math.atan2(dy, 1.9)
       targetYaw = THREE.MathUtils.lerp(0.28, 0.55, u)
@@ -125,13 +153,12 @@ export class FishAnimationController {
         justLanded = true
       }
     } else {
-      // 4. Greet pose: playful bobbing & circling right at the clear surface
       phase = "greet"
       const g = this.elapsed - 5.05
       const rise = Math.min(1, g / 0.65)
       const bob = Math.sin(g * 2.2) * 0.07
       const circle = Math.sin(g * 0.7) * 0.35
-      targetPos.set(
+      this.targetPos.set(
         0.15 + circle * 0.5,
         THREE.MathUtils.lerp(-0.12, 0.16, rise) + bob,
         7.8 + Math.cos(g * 0.7) * 0.25
@@ -143,18 +170,24 @@ export class FishAnimationController {
       clipSpeed = 0.9
     }
 
-    const lerpRate = Math.min(1, delta * (phase === "breach" ? 16 : 6.5))
-    this.currentPos.lerp(targetPos, lerpRate)
+    // Frame-rate-independent exponential smoothing keeps jump arc silky across jittery frames
+    const posLerp = 1 - Math.exp(-(phase === "breach" ? 16 : 6.5) * dt)
+    const rotLerp = 1 - Math.exp(-(phase === "breach" ? 14 : 7.0) * dt)
+
+    this.currentPos.lerp(this.targetPos, posLerp)
     this.lastY = this.currentPos.y
 
-    return {
-      position: this.currentPos.clone(),
-      rotation: new THREE.Euler(targetPitch, targetYaw, targetRoll),
-      phase,
-      clip,
-      clipSpeed,
-      justBreached,
-      justLanded,
-    }
+    this.currentPitch = THREE.MathUtils.lerp(this.currentPitch, targetPitch, rotLerp)
+    this.currentYaw = lerpAngle(this.currentYaw, targetYaw, rotLerp)
+    this.currentRoll = THREE.MathUtils.lerp(this.currentRoll, targetRoll, rotLerp)
+    this.poseRot.set(this.currentPitch, this.currentYaw, this.currentRoll)
+
+    this.pose.phase = phase
+    this.pose.clip = clip
+    this.pose.clipSpeed = clipSpeed
+    this.pose.justBreached = justBreached
+    this.pose.justLanded = justLanded
+
+    return this.pose
   }
 }
