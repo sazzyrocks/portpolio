@@ -6,7 +6,7 @@ export const About: React.FC = () => {
   const { about } = PORTFOLIO_DATA
 
   return (
-    <section id="about" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10">
+    <section id="about" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10 scroll-mt-16">
       <div className="max-w-5xl mx-auto">
         <div className="mb-12 space-y-3">
           <h2 className="font-serif text-3xl sm:text-5xl text-ivory font-normal tracking-tight">
