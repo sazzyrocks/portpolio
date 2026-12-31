@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
 import { getTerrainElevation } from "./terrainHeight"
+import { getPineBarkTextures, getPineNeedleTextures } from "../../utils/proceduralTextures"
 
 interface ForestProps {
   treeCount: number
+  reducedMotion?: boolean
 }
 
 function createBarkTrunkGeometry(): THREE.BufferGeometry {
@@ -12,9 +14,10 @@ function createBarkTrunkGeometry(): THREE.BufferGeometry {
   geo.translate(0, 1.8, 0)
 
   const pos = geo.attributes.position
-  const colors: number[] = []
-  const baseColor = new THREE.Color("#3b2a1e")
-  const darkBase = new THREE.Color("#241911")
+  const colors = new Float32Array(pos.count * 3)
+  const baseColor = new THREE.Color("#8a6445")
+  const darkBase = new THREE.Color("#3b281a")
+  const tmpColor = new THREE.Color()
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i)
@@ -28,32 +31,39 @@ function createBarkTrunkGeometry(): THREE.BufferGeometry {
     const bendZ = Math.cos(t * Math.PI * 0.7) * 0.05
     pos.setXYZ(i, x * flare + bendX, y, z * flare + bendZ)
 
-    const c = darkBase.clone().lerp(baseColor, 0.35 + t * 0.65)
-    colors.push(c.r, c.g, c.b)
+    // Ground contact AO near roots + inner canopy shade at upper trunk
+    const rootAO = Math.min(1, 0.22 + t * 0.95)
+    const canopyAO = y > 2.2 ? 1 - Math.min(0.28, (y - 2.2) * 0.18) : 1
+    tmpColor.copy(darkBase).lerp(baseColor, rootAO).multiplyScalar(canopyAO)
+    colors[i * 3] = tmpColor.r
+    colors[i * 3 + 1] = tmpColor.g
+    colors[i * 3 + 2] = tmpColor.b
   }
 
-  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
+  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3))
   geo.computeVertexNormals()
   return geo
 }
 
 function createOrganicSpruceCanopyGeometry(): THREE.BufferGeometry {
   const tiers = [
-    { yBase: 1.35, radius: 1.65, height: 1.85, lobes: 7, twist: 0.0, droop: 0.24 },
-    { yBase: 2.35, radius: 1.42, height: 1.75, lobes: 6, twist: 0.55, droop: 0.2 },
-    { yBase: 3.3, radius: 1.15, height: 1.65, lobes: 6, twist: 1.1, droop: 0.16 },
-    { yBase: 4.2, radius: 0.85, height: 1.45, lobes: 5, twist: 1.7, droop: 0.11 },
-    { yBase: 5.0, radius: 0.52, height: 1.25, lobes: 5, twist: 2.2, droop: 0.06 },
+    { yBase: 1.25, radius: 1.68, height: 2.2, lobes: 7, twist: 0.0, droop: 0.24 },
+    { yBase: 2.15, radius: 1.44, height: 2.1, lobes: 6, twist: 0.55, droop: 0.2 },
+    { yBase: 3.08, radius: 1.17, height: 2.0, lobes: 6, twist: 1.1, droop: 0.16 },
+    { yBase: 3.98, radius: 0.87, height: 1.8, lobes: 5, twist: 1.7, droop: 0.11 },
+    { yBase: 4.82, radius: 0.54, height: 1.6, lobes: 5, twist: 2.2, droop: 0.06 },
   ]
 
   const positions: number[] = []
   const normals: number[] = []
+  const uvs: number[] = []
   const colors: number[] = []
   const indices: number[] = []
 
-  const deepShadow = new THREE.Color("#10241c")
-  const midPine = new THREE.Color("#1e4031")
-  const sunlitTip = new THREE.Color("#36614b")
+  const deepShadow = new THREE.Color("#214334")
+  const midPine = new THREE.Color("#38684d")
+  const sunlitTip = new THREE.Color("#63966e")
+  const tmpColor = new THREE.Color()
 
   let vertOffset = 0
 
@@ -86,20 +96,26 @@ function createOrganicSpruceCanopyGeometry(): THREE.BufferGeometry {
       pos.setXYZ(i, nx, ny, nz)
 
       // Ambient occlusion inside lower boughs + brighter warm-sage outer sunlit tips
-      const ao = Math.min(1, 0.25 + relR * 0.45 + relY * 0.45)
-      const c = deepShadow.clone().lerp(midPine, ao)
-      if (relR > 0.55 || relY > 0.65) {
-        c.lerp(sunlitTip, (relR * 0.45 + relY * 0.45) * 0.72)
+      const ao = Math.min(1, 0.22 + relR * 0.45 + relY * 0.45)
+      tmpColor.copy(deepShadow).lerp(midPine, ao)
+      if (relR > 0.52 || relY > 0.62) {
+        tmpColor.lerp(sunlitTip, (relR * 0.46 + relY * 0.46) * 0.72)
       }
-      colors.push(c.r, c.g, c.b)
+      colors.push(tmpColor.r, tmpColor.g, tmpColor.b)
     }
 
     segGeo.computeVertexNormals()
     const norm = segGeo.attributes.normal
+    const uvAttr = segGeo.attributes.uv
 
     for (let i = 0; i < pos.count; i++) {
       positions.push(pos.getX(i), pos.getY(i), pos.getZ(i))
       normals.push(norm.getX(i), norm.getY(i), norm.getZ(i))
+      if (uvAttr) {
+        uvs.push(uvAttr.getX(i), uvAttr.getY(i))
+      } else {
+        uvs.push(0, 0)
+      }
     }
 
     if (segGeo.index) {
@@ -115,16 +131,19 @@ function createOrganicSpruceCanopyGeometry(): THREE.BufferGeometry {
   const merged = new THREE.BufferGeometry()
   merged.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3))
   merged.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3))
+  merged.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2))
   merged.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
   merged.setIndex(indices)
   return merged
 }
 
-export const Forest: React.FC<ForestProps> = ({ treeCount }) => {
+export const Forest: React.FC<ForestProps> = ({ treeCount, reducedMotion = false }) => {
   const trunkRef = useRef<THREE.InstancedMesh | null>(null)
   const canopyRef = useRef<THREE.InstancedMesh | null>(null)
 
   const swayUniforms = useMemo(() => ({ uTime: { value: 0 } }), [])
+  const barkTextures = useMemo(() => getPineBarkTextures(2, 2), [])
+  const needleTextures = useMemo(() => getPineNeedleTextures(3, 2), [])
 
   const trunkGeo = useMemo(() => createBarkTrunkGeometry(), [])
   const canopyGeo = useMemo(() => createOrganicSpruceCanopyGeometry(), [])
@@ -133,19 +152,28 @@ export const Forest: React.FC<ForestProps> = ({ treeCount }) => {
     () =>
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.94,
+        map: barkTextures.map,
+        bumpMap: barkTextures.bumpMap,
+        bumpScale: 0.15,
+        roughnessMap: barkTextures.roughnessMap,
+        roughness: 0.96,
         metalness: 0.02,
       }),
-    []
+    [barkTextures]
   )
 
   const canopyMat = useMemo(() => {
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.85,
+      map: needleTextures.map,
+      bumpMap: needleTextures.bumpMap,
+      bumpScale: 0.14,
+      roughnessMap: needleTextures.roughnessMap,
+      roughness: 0.94,
       metalness: 0.02,
     })
 
+    mat.customProgramCacheKey = () => "forest-canopy-sway-v1"
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = swayUniforms.uTime
       shader.vertexShader = shader.vertexShader
@@ -164,7 +192,7 @@ export const Forest: React.FC<ForestProps> = ({ treeCount }) => {
         )
     }
     return mat
-  }, [swayUniforms])
+  }, [swayUniforms, needleTextures])
 
   useEffect(() => {
     if (!trunkRef.current || !canopyRef.current) return
@@ -216,12 +244,14 @@ export const Forest: React.FC<ForestProps> = ({ treeCount }) => {
 
     trunkRef.current.count = placed
     trunkRef.current.instanceMatrix.needsUpdate = true
+    trunkRef.current.computeBoundingSphere()
 
     canopyRef.current.count = placed
     canopyRef.current.instanceMatrix.needsUpdate = true
     if (canopyRef.current.instanceColor) {
       canopyRef.current.instanceColor.needsUpdate = true
     }
+    canopyRef.current.computeBoundingSphere()
   }, [treeCount])
 
   useEffect(() => {
@@ -234,7 +264,9 @@ export const Forest: React.FC<ForestProps> = ({ treeCount }) => {
   }, [trunkGeo, canopyGeo, trunkMat, canopyMat])
 
   useFrame((_, delta) => {
-    swayUniforms.uTime.value += delta
+    if (!reducedMotion) {
+      swayUniforms.uTime.value += Math.min(delta, 0.05)
+    }
   })
 
   return (
