@@ -4,7 +4,7 @@ import { PORTFOLIO_DATA } from "../../data/portfolioData"
 
 export const Experience: React.FC = () => {
   return (
-    <section id="experience" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10">
+    <section id="experience" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10 scroll-mt-16">
       <div className="max-w-5xl mx-auto">
         <div className="mb-12 space-y-2">
           <h2 className="font-serif text-3xl sm:text-5xl text-ivory font-normal tracking-tight">
@@ -23,7 +23,7 @@ export const Experience: React.FC = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-50px" }}
               transition={{ duration: 0.5, ease: [0.23, 1, 0.32, 1] }}
-              className="rounded-2xl bg-deep-teal/85 border border-ivory/12 p-6 sm:p-8 space-y-6"
+              className="underwater-panel rounded-2xl p-6 sm:p-8 space-y-6"
             >
               <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 pb-4 border-b border-ivory/10">
                 <div>
@@ -44,14 +44,10 @@ export const Experience: React.FC = () => {
                 {item.summary}
               </p>
 
-              <ul className="space-y-2.5 text-sm sm:text-base text-ivory-muted">
+              <ul className="space-y-3 text-sm sm:text-base text-ivory-muted border-l border-sunlight/35 pl-4">
                 {item.contributions.map((point, idx) => (
-                  <li key={idx} className="flex items-start gap-3">
-                    <span
-                      aria-hidden="true"
-                      className="mt-2 w-1.5 h-1.5 rounded-full bg-sunlight shrink-0"
-                    />
-                    <span>{point}</span>
+                  <li key={idx} className="leading-relaxed">
+                    {point}
                   </li>
                 ))}
               </ul>
