@@ -52,9 +52,9 @@ export const waterSimFragmentShader = /* glsl */ `
     height += velocity;
     height *= 0.994;
 
-    // Gentle shoreline edge damping to prevent artificial wall bounce
+    // Gentle shoreline edge damping to prevent artificial wall bounce against foam band
     vec2 centered = abs(vUv - 0.5) * 2.0;
-    float edgeFade = 1.0 - smoothstep(0.84, 0.99, max(centered.x, centered.y));
+    float edgeFade = 1.0 - smoothstep(0.80, 0.98, max(centered.x, centered.y));
     height *= edgeFade;
     velocity *= edgeFade;
 
