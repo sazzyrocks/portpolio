@@ -33,7 +33,7 @@ export const PortfolioHero: React.FC<PortfolioHeroProps> = ({ onReturnToLake }) 
           <h1 className="font-serif text-4xl sm:text-6xl lg:text-[4.25rem] font-normal text-ivory leading-[1.06] tracking-tight max-w-4xl">
             {identity.heroLines[0]}
             <br />
-            {identity.heroLines[1]}
+            <span className="italic font-light text-ivory/95">{identity.heroLines[1]}</span>
           </h1>
         </motion.div>
 
@@ -64,7 +64,7 @@ export const PortfolioHero: React.FC<PortfolioHeroProps> = ({ onReturnToLake }) 
           <button
             type="button"
             onClick={() => scrollTo("contact")}
-            className="cursor-pointer px-6 min-h-12 rounded-full bg-ocean/75 hover:bg-ocean-mid text-ivory border border-ivory/15 font-medium text-sm transition-colors duration-200"
+            className="hud-pill cursor-pointer px-6 min-h-12 rounded-full hover:bg-ocean/80 text-ivory font-medium text-sm transition-colors duration-200"
           >
             Get in touch
           </button>
@@ -72,7 +72,7 @@ export const PortfolioHero: React.FC<PortfolioHeroProps> = ({ onReturnToLake }) 
           <button
             type="button"
             onClick={onReturnToLake}
-            className="cursor-pointer px-5 min-h-12 rounded-full text-ivory-muted hover:text-sunlight text-sm font-medium inline-flex items-center gap-2 transition-colors duration-200"
+            className="cursor-pointer px-2 min-h-12 text-ivory-muted hover:text-sunlight underline decoration-ivory/25 hover:decoration-sunlight underline-offset-4 text-sm font-medium inline-flex items-center gap-2 transition-colors duration-200"
           >
             <Compass className="w-4 h-4" />
             <span>Surface to lake</span>
