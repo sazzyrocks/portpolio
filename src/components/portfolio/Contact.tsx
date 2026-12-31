@@ -1,49 +1,87 @@
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { Copy, Check, Send, AlertCircle } from "lucide-react"
 import { PORTFOLIO_DATA } from "../../data/portfolioData"
 import { GitHubIcon } from "../icons/GitHubIcon"
 import { LinkedInIcon } from "../icons/LinkedInIcon"
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+interface FieldErrors {
+  name?: string
+  email?: string
+  message?: string
+}
+
 export const Contact: React.FC = () => {
   const { contact } = PORTFOLIO_DATA
-  const [copied, setCopied] = useState(false)
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle")
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [message, setMessage] = useState("")
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [status, setStatus] = useState<"idle" | "error" | "sent">("idle")
   const [errorMsg, setErrorMsg] = useState("")
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    }
+  }, [])
+
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev
+      const next = { ...prev }
+      delete next[field]
+      return next
+    })
+    if (status === "error") {
+      setStatus("idle")
+      setErrorMsg("")
+    }
+  }
 
   const handleCopyEmail = async () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
     try {
       await navigator.clipboard.writeText(contact.email)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2400)
+      setCopyState("copied")
     } catch {
-      setCopied(false)
+      setCopyState("failed")
     }
+    copyTimerRef.current = window.setTimeout(() => setCopyState("idle"), 2800)
   }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
-    if (!name.trim() || !email.trim() || !message.trim()) {
+    const nextErrors: FieldErrors = {}
+
+    if (!name.trim()) nextErrors.name = "Please enter your name."
+    if (!email.trim()) {
+      nextErrors.email = "Please enter your email address."
+    } else if (!EMAIL_REGEX.test(email.trim())) {
+      nextErrors.email = "Please provide a valid email address."
+    }
+    if (!message.trim()) nextErrors.message = "Please enter a brief message."
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors)
       setStatus("error")
-      setErrorMsg("Please fill out your name, email, and message.")
+      setErrorMsg("Please review the highlighted fields before sending.")
       return
     }
-    if (!email.includes("@") || !email.includes(".")) {
-      setStatus("error")
-      setErrorMsg("Please provide a valid email address.")
-      return
-    }
+
+    setFieldErrors({})
     setStatus("sent")
     setErrorMsg("")
     window.location.href = `mailto:${contact.email}?subject=Portfolio Inquiry from ${encodeURIComponent(
-      name
-    )}&body=${encodeURIComponent(`${message}\n\nReply to: ${email}`)}`
+      name.trim()
+    )}&body=${encodeURIComponent(`${message.trim()}\n\nReply to: ${email.trim()}`)}`
   }
 
   return (
-    <section id="contact" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10">
+    <section id="contact" className="py-20 sm:py-24 px-5 sm:px-8 border-t border-ivory/10 scroll-mt-16">
       <div className="max-w-5xl mx-auto">
         <div className="mb-12 space-y-2">
           <h2 className="font-serif text-3xl sm:text-5xl text-ivory font-normal tracking-tight">
@@ -57,7 +95,7 @@ export const Contact: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] gap-10 items-start">
           {/* Direct Channels */}
           <div className="space-y-6">
-            <div className="p-5 rounded-2xl bg-deep-teal/85 border border-ivory/12 space-y-2.5">
+            <div className="underwater-panel p-5 rounded-2xl space-y-2.5">
               <span className="text-sm font-medium text-ivory-subtle block">Email</span>
               <div className="flex items-center justify-between gap-3">
                 <a
@@ -71,7 +109,7 @@ export const Contact: React.FC = () => {
                   onClick={handleCopyEmail}
                   className="cursor-pointer px-3.5 min-h-10 rounded-full bg-ocean hover:bg-ocean-mid border border-ivory/15 text-xs font-medium text-ivory inline-flex items-center gap-1.5 shrink-0 transition-colors"
                 >
-                  {copied ? (
+                  {copyState === "copied" ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-sunlight" />
                       <span>Copied</span>
@@ -84,6 +122,11 @@ export const Contact: React.FC = () => {
                   )}
                 </button>
               </div>
+              {copyState === "failed" && (
+                <p role="alert" className="text-xs text-coral-koi">
+                  Could not access clipboard. Select the email address directly to copy it.
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-3">
@@ -91,7 +134,7 @@ export const Contact: React.FC = () => {
                 href={contact.github}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 min-h-11 rounded-full bg-deep-teal/85 hover:bg-ocean border border-ivory/15 text-sm font-medium text-ivory transition-colors"
+                className="hud-pill inline-flex items-center gap-2 px-5 min-h-11 rounded-full hover:bg-ocean text-sm font-medium text-ivory transition-colors"
               >
                 <GitHubIcon className="w-4 h-4 text-sunlight" />
                 <span>GitHub</span>
@@ -100,7 +143,7 @@ export const Contact: React.FC = () => {
                 href={contact.linkedin}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 min-h-11 rounded-full bg-deep-teal/85 hover:bg-ocean border border-ivory/15 text-sm font-medium text-ivory transition-colors"
+                className="hud-pill inline-flex items-center gap-2 px-5 min-h-11 rounded-full hover:bg-ocean text-sm font-medium text-ivory transition-colors"
               >
                 <LinkedInIcon className="w-4 h-4 text-sunlight" />
                 <span>LinkedIn</span>
@@ -111,7 +154,7 @@ export const Contact: React.FC = () => {
           {/* Direct Inquiry Form */}
           <form
             onSubmit={handleSubmit}
-            className="rounded-2xl bg-deep-teal/85 border border-ivory/12 p-6 sm:p-8 space-y-5"
+            className="underwater-panel rounded-2xl p-6 sm:p-8 space-y-5"
             noValidate
           >
             <h3 className="font-serif text-2xl text-ivory">Send a message</h3>
@@ -144,11 +187,23 @@ export const Contact: React.FC = () => {
                 id="db-name"
                 type="text"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  clearFieldError("name")
+                }}
+                aria-invalid={Boolean(fieldErrors.name)}
+                aria-describedby={fieldErrors.name ? "db-name-error" : undefined}
                 placeholder="Your name"
-                className="w-full px-4 min-h-11 rounded-xl bg-abyss/80 border border-ivory/15 text-ivory placeholder-ivory-subtle text-sm focus-visible:border-sunlight"
+                className={`w-full px-4 min-h-11 rounded-xl bg-abyss/80 border text-ivory placeholder-ivory-subtle text-sm focus-visible:border-sunlight ${
+                  fieldErrors.name ? "border-coral-koi/70" : "border-ivory/15"
+                }`}
                 required
               />
+              {fieldErrors.name && (
+                <p id="db-name-error" className="text-xs text-coral-koi">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -159,11 +214,23 @@ export const Contact: React.FC = () => {
                 id="db-email"
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  clearFieldError("email")
+                }}
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "db-email-error" : undefined}
                 placeholder="you@example.com"
-                className="w-full px-4 min-h-11 rounded-xl bg-abyss/80 border border-ivory/15 text-ivory placeholder-ivory-subtle text-sm focus-visible:border-sunlight"
+                className={`w-full px-4 min-h-11 rounded-xl bg-abyss/80 border text-ivory placeholder-ivory-subtle text-sm focus-visible:border-sunlight ${
+                  fieldErrors.email ? "border-coral-koi/70" : "border-ivory/15"
+                }`}
                 required
               />
+              {fieldErrors.email && (
+                <p id="db-email-error" className="text-xs text-coral-koi">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -174,11 +241,23 @@ export const Contact: React.FC = () => {
                 id="db-message"
                 rows={4}
                 value={message}
-                onChange={(e) => setMessage(e.target.value)}
+                onChange={(e) => {
+                  setMessage(e.target.value)
+                  clearFieldError("message")
+                }}
+                aria-invalid={Boolean(fieldErrors.message)}
+                aria-describedby={fieldErrors.message ? "db-message-error" : undefined}
                 placeholder="Share a role, project, or collaboration note..."
-                className="w-full px-4 py-3 rounded-xl bg-abyss/80 border border-ivory/15 text-ivory placeholder-ivory-subtle text-sm focus-visible:border-sunlight resize-y"
+                className={`w-full px-4 py-3 rounded-xl bg-abyss/80 border text-ivory placeholder-ivory-subtle text-sm focus-visible:border-sunlight resize-y ${
+                  fieldErrors.message ? "border-coral-koi/70" : "border-ivory/15"
+                }`}
                 required
               />
+              {fieldErrors.message && (
+                <p id="db-message-error" className="text-xs text-coral-koi">
+                  {fieldErrors.message}
+                </p>
+              )}
             </div>
 
             <button
