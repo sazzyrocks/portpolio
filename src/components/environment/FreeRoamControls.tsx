@@ -343,9 +343,15 @@ export function FreeRoamControls({
 
     controls.update()
 
-    // Expose live look target so clicking "LET'S DIVE IN" starts smoothly from current view
-    freeRoamTargetVecRef.current.copy(controls.target)
-    camera.userData.freeRoamTarget = freeRoamTargetVecRef.current
+    // Guard against degenerate camera/target coordinates propagating to DiveTransition
+    if (
+      Number.isFinite(controls.target.x) &&
+      Number.isFinite(controls.target.y) &&
+      Number.isFinite(controls.target.z)
+    ) {
+      freeRoamTargetVecRef.current.copy(controls.target)
+      camera.userData.freeRoamTarget = freeRoamTargetVecRef.current
+    }
   })
 
   return (
