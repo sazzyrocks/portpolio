@@ -105,6 +105,12 @@ export function getTerrainElevation(x: number, z: number): number {
 export const SUN_DIRECTION: [number, number, number] = [0.28, 0.34, -0.9]
 export const LAKE_RADIUS = 26
 
+export const UNDERWATER_FOG_COLOR = "#06212c"
+export const SURFACE_FOG_DENSITY = 0.0034
+export const UNDERWATER_FOG_DENSITY = 0.022
+export const MOON_WORLD_POS: [number, number, number] = [12, 42, -132]
+export const MOON_DIRECTION: [number, number, number] = [0.086, 0.302, -0.949]
+
 export type AtmosphereTime = "morning" | "golden" | "twilight"
 
 export const ATMOSPHERE_PRESETS: Record<
