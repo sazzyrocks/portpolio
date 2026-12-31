@@ -1,4 +1,5 @@
-import React, { useState } from "react"
+import React, { useEffect, useState } from "react"
+import { motion } from "framer-motion"
 import { Menu, X, Compass, Waves } from "lucide-react"
 import { SoundController } from "./SoundController"
 
@@ -29,6 +30,45 @@ export const Navigation: React.FC<NavigationProps> = ({
   onReturnToLake,
 }) => {
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [activeId, setActiveId] = useState<string>("")
+
+  useEffect(() => {
+    let rafId = 0
+    const updateActive = () => {
+      const probe = window.scrollY + window.innerHeight * 0.34
+      let current = ""
+      for (const link of LINKS) {
+        const el = document.getElementById(link.id)
+        if (el && el.offsetTop <= probe) {
+          current = link.id
+        }
+      }
+      setActiveId(current)
+    }
+
+    const onScroll = () => {
+      cancelAnimationFrame(rafId)
+      rafId = requestAnimationFrame(updateActive)
+    }
+
+    updateActive()
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(rafId)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onScroll)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [mobileOpen])
 
   const navigateTo = (id: string) => {
     setMobileOpen(false)
@@ -36,7 +76,7 @@ export const Navigation: React.FC<NavigationProps> = ({
   }
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-40 border-b border-ivory/10 bg-abyss/80 backdrop-blur-md">
+    <header className="fixed top-0 left-0 right-0 z-[var(--z-nav)] border-b border-ivory/10 bg-abyss/82 backdrop-blur-md">
       <div className="max-w-5xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
         <a
           href="#portfolio-top"
@@ -50,16 +90,30 @@ export const Navigation: React.FC<NavigationProps> = ({
         </a>
 
         <nav aria-label="Portfolio sections" className="hidden md:flex items-center gap-6">
-          {LINKS.map((link) => (
-            <button
-              key={link.id}
-              type="button"
-              onClick={() => navigateTo(link.id)}
-              className="cursor-pointer text-sm text-ivory-muted hover:text-ivory transition-colors"
-            >
-              {link.label}
-            </button>
-          ))}
+          {LINKS.map((link) => {
+            const isActive = activeId === link.id
+            return (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => navigateTo(link.id)}
+                aria-current={isActive ? "location" : undefined}
+                className={`relative cursor-pointer py-2 text-sm transition-colors ${
+                  isActive ? "text-ivory font-medium" : "text-ivory-muted hover:text-ivory"
+                }`}
+              >
+                <span>{link.label}</span>
+                {isActive && (
+                  <motion.span
+                    layoutId="nav-active-underline"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    className="absolute left-0 right-0 bottom-0 h-[1.5px] rounded-full bg-sunlight"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            )
+          })}
         </nav>
 
         <div className="flex items-center gap-2.5">
@@ -88,6 +142,8 @@ export const Navigation: React.FC<NavigationProps> = ({
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+            aria-controls="mobile-nav-drawer"
             className="md:hidden w-10 h-10 rounded-full bg-ocean border border-ivory/15 flex items-center justify-center text-ivory cursor-pointer"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -96,25 +152,36 @@ export const Navigation: React.FC<NavigationProps> = ({
       </div>
 
       {mobileOpen && (
-        <div className="md:hidden border-t border-ivory/10 bg-abyss/95 px-5 py-4 space-y-2">
-          {LINKS.map((link) => (
-            <button
-              key={link.id}
-              type="button"
-              onClick={() => navigateTo(link.id)}
-              className="block w-full text-left py-2.5 text-base text-ivory-muted hover:text-ivory cursor-pointer"
-            >
-              {link.label}
-            </button>
-          ))}
-          <div className="grid grid-cols-2 gap-2 pt-2">
+        <div
+          id="mobile-nav-drawer"
+          className="md:hidden border-t border-ivory/10 bg-abyss/95 px-5 py-4 space-y-1.5"
+        >
+          {LINKS.map((link) => {
+            const isActive = activeId === link.id
+            return (
+              <button
+                key={link.id}
+                type="button"
+                onClick={() => navigateTo(link.id)}
+                aria-current={isActive ? "location" : undefined}
+                className={`block w-full text-left py-2.5 px-3 rounded-xl text-base cursor-pointer transition-colors ${
+                  isActive
+                    ? "bg-ocean/70 text-sunlight font-medium"
+                    : "text-ivory-muted hover:text-ivory"
+                }`}
+              >
+                {link.label}
+              </button>
+            )
+          })}
+          <div className="grid grid-cols-2 gap-2 pt-3">
             <button
               type="button"
               onClick={() => {
                 setMobileOpen(false)
                 onToggleFreeSwim()
               }}
-              className="py-2.5 rounded-full bg-ocean-mid text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="min-h-11 rounded-full bg-ocean-mid text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Waves className="w-4 h-4 text-sunlight" />
               <span>{freeSwim ? "Portfolio" : "Free swim"}</span>
@@ -125,10 +192,10 @@ export const Navigation: React.FC<NavigationProps> = ({
                 setMobileOpen(false)
                 onReturnToLake()
               }}
-              className="py-2.5 rounded-full bg-ocean text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="min-h-11 rounded-full bg-ocean text-ivory text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <Compass className="w-4 h-4 text-sunlight" />
-              <span>Surface to Lake</span>
+              <span>Surface to lake</span>
             </button>
           </div>
         </div>
