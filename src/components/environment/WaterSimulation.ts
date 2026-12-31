@@ -2,7 +2,8 @@ import * as THREE from "three"
 import { waterSimVertexShader, waterSimFragmentShader } from "../../shaders/waterSim.glsl"
 
 interface SplashRequest {
-  uv: THREE.Vector2
+  u: number
+  v: number
   radius: number
   strength: number
 }
@@ -90,11 +91,7 @@ export class WaterSimulation {
 
   public injectSplash(u: number, v: number, radius = 0.045, strength = 0.28): void {
     if (u < 0 || u > 1 || v < 0 || v > 1) return
-    this.pendingSplashes.push({
-      uv: new THREE.Vector2(u, v),
-      radius,
-      strength,
-    })
+    this.pendingSplashes.push({ u, v, radius, strength })
   }
 
   public step(gl: THREE.WebGLRenderer): THREE.Texture {
@@ -119,7 +116,7 @@ export class WaterSimulation {
     // Consume queued discrete splash (click or Koi jump)
     const splash = this.pendingSplashes.shift()
     if (splash) {
-      uniforms.uSplashPos.value.copy(splash.uv)
+      uniforms.uSplashPos.value.set(splash.u, splash.v)
       uniforms.uSplashRadius.value = splash.radius
       uniforms.uSplashStrength.value = splash.strength
       uniforms.uSplashActive.value = 1
@@ -128,9 +125,12 @@ export class WaterSimulation {
     }
 
     const prevTarget = gl.getRenderTarget()
+    const prevShadowAuto = gl.shadowMap.autoUpdate
+    gl.shadowMap.autoUpdate = false
     gl.setRenderTarget(this.next)
     gl.render(this.simScene, this.simCamera)
     gl.setRenderTarget(prevTarget)
+    gl.shadowMap.autoUpdate = prevShadowAuto
 
     // Swap ping-pong FBOs
     const temp = this.current
