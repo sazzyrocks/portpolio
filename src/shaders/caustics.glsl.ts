@@ -23,11 +23,11 @@ export const underwaterShaftFragmentShader = /* glsl */ `
 
   void main() {
     vec3 V = normalize(cameraPosition - vWorldPos);
-    float fresnelFade = pow(abs(dot(normalize(vNormalDir), V)), 1.5);
+    float fresnelFade = pow(max(abs(dot(normalize(vNormalDir), V)), 0.0), 1.5);
     float verticalFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.1, vUv.y);
     float causticShimmer = 0.72 + 0.28 * sin(vUv.x * 22.0 + uTime * 1.4) * cos(vUv.y * 10.0 - uTime * 0.9);
     float alpha = fresnelFade * verticalFade * causticShimmer * uOpacity;
-    gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.42));
+    gl_FragColor = vec4(max(uColor, vec3(0.0)), clamp(alpha, 0.0, 0.42));
   }
 `;
 
@@ -65,9 +65,9 @@ export const underwaterCausticsPlaneFragment = /* glsl */ `
     vec2 p2 = vUv * 10.2 + vec2(-uTime * 0.06, uTime * 0.07);
     float c1 = abs(noise(p1) - 0.5);
     float c2 = abs(noise(p2) - 0.5);
-    float web = pow(1.0 - smoothstep(0.0, 0.12, min(c1, c2)), 2.5);
+    float web = pow(max(1.0 - smoothstep(0.0, 0.12, min(c1, c2)), 0.0), 2.5);
 
     float radialMask = 1.0 - smoothstep(0.25, 0.5, length(vUv - 0.5));
-    gl_FragColor = vec4(vec3(0.42, 0.85, 0.90), web * radialMask * uOpacity);
+    gl_FragColor = vec4(vec3(0.18, 0.68, 0.76), clamp(web * radialMask * uOpacity, 0.0, 0.65));
   }
 `;
