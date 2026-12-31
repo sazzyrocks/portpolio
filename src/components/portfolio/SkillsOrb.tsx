@@ -1,32 +1,54 @@
-import React, { useEffect, useRef, useState } from "react"
+import React, { useEffect, useMemo, useRef, useState } from "react"
+import { PORTFOLIO_DATA } from "../../data/portfolioData"
+import { useReducedMotion } from "../../hooks/useReducedMotion"
 
 interface SkillNode {
   name: string
-  group: "Languages" | "Development" | "Databases" | "AI/ML" | "Tools"
-  color: string
+  group: string
+  colorVar: string
   x: number
   y: number
   z: number
   links: number[]
 }
 
-const RAW_NODES: Omit<SkillNode, "x" | "y" | "z">[] = [
-  { name: "Python", group: "AI/ML", color: "#e6b87d", links: [1, 2, 3, 4, 8] },
-  { name: "PyTorch", group: "AI/ML", color: "#e06d44", links: [0, 2, 3] },
-  { name: "Deep Learning", group: "AI/ML", color: "#e06d44", links: [0, 1, 3] },
-  { name: "Computer Vision", group: "AI/ML", color: "#e06d44", links: [0, 1, 2] },
-  { name: "Scikit-learn", group: "AI/ML", color: "#e6b87d", links: [0, 8] },
-  { name: "React", group: "Development", color: "#7be3ee", links: [6, 7, 13] },
-  { name: "Node.js", group: "Development", color: "#7be3ee", links: [5, 7, 9, 10] },
-  { name: "Express", group: "Development", color: "#7be3ee", links: [5, 6, 9, 10] },
-  { name: "FastAPI", group: "Development", color: "#e6b87d", links: [0, 1, 10, 12] },
-  { name: "MongoDB", group: "Databases", color: "#588a7a", links: [6, 7] },
-  { name: "PostgreSQL", group: "Databases", color: "#588a7a", links: [6, 7, 8] },
-  { name: "C++", group: "Languages", color: "#f5f1e8", links: [12, 13] },
-  { name: "Docker", group: "Tools", color: "#7be3ee", links: [8, 14, 15] },
-  { name: "JavaScript", group: "Languages", color: "#f5f1e8", links: [5, 6, 7] },
-  { name: "Linux", group: "Tools", color: "#588a7a", links: [12, 15] },
-  { name: "AWS", group: "Tools", color: "#e6b87d", links: [12, 14] },
+const GROUP_COLOR_VAR: Record<string, string> = {
+  Languages: "--orb-ivory",
+  Development: "--color-glacial",
+  Databases: "--orb-sage",
+  "AI/ML": "--orb-coral",
+  Tools: "--orb-sunlight",
+}
+
+const SKILL_EDGES: [string, string][] = [
+  ["C", "C++"],
+  ["C++", "Python"],
+  ["C++", "Linux"],
+  ["JavaScript", "React"],
+  ["JavaScript", "Node.js"],
+  ["JavaScript", "Express"],
+  ["React", "Node.js"],
+  ["Node.js", "Express"],
+  ["Node.js", "MongoDB"],
+  ["Node.js", "PostgreSQL"],
+  ["Express", "MongoDB"],
+  ["Express", "PostgreSQL"],
+  ["Python", "FastAPI"],
+  ["Python", "PyTorch"],
+  ["Python", "Scikit-learn"],
+  ["Python", "Deep Learning"],
+  ["Python", "Computer Vision"],
+  ["FastAPI", "PostgreSQL"],
+  ["FastAPI", "Docker"],
+  ["PyTorch", "Deep Learning"],
+  ["PyTorch", "Computer Vision"],
+  ["Deep Learning", "Computer Vision"],
+  ["Scikit-learn", "FastAPI"],
+  ["Git", "Docker"],
+  ["Git", "Linux"],
+  ["Docker", "Linux"],
+  ["Docker", "AWS"],
+  ["Linux", "AWS"],
 ]
 
 interface SkillsOrbProps {
@@ -39,25 +61,55 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
   onSelectSkill,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const reducedMotion = useReducedMotion()
   const [hoveredName, setHoveredName] = useState<string | null>(null)
-  const rotRef = useRef({ x: 0.25, y: 0.4, vx: 0.002, vy: 0.005 })
+
+  const hoveredRef = useRef<string | null>(null)
+  const highlightedRef = useRef<string | null>(null)
+  const rotRef = useRef({ x: 0.25, y: 0.4, vx: 0.002, vy: 0.0045 })
   const dragRef = useRef({ active: false, lastX: 0, lastY: 0 })
   const projectedRef = useRef<{ name: string; x: number; y: number; r: number }[]>([])
+  const drawOnceRef = useRef<(() => void) | null>(null)
 
-  // Distribute nodes evenly on Fibonacci sphere
-  const nodesRef = useRef<SkillNode[]>(
-    RAW_NODES.map((n, idx) => {
-      const phi = Math.acos(1 - (2 * (idx + 0.5)) / RAW_NODES.length)
+  hoveredRef.current = hoveredName
+  highlightedRef.current = highlightedSkill
+
+  // Derive every node directly from PORTFOLIO_DATA.skills on a Fibonacci sphere
+  const nodes = useMemo<SkillNode[]>(() => {
+    const flat = PORTFOLIO_DATA.skills.flatMap((group) =>
+      group.items.map((name) => ({ name, group: group.category }))
+    )
+    const indexByName = new Map(flat.map((item, idx) => [item.name, idx]))
+    const links: number[][] = flat.map(() => [])
+
+    for (const [a, b] of SKILL_EDGES) {
+      const ia = indexByName.get(a)
+      const ib = indexByName.get(b)
+      if (ia === undefined || ib === undefined) continue
+      if (!links[ia].includes(ib)) links[ia].push(ib)
+      if (!links[ib].includes(ia)) links[ib].push(ia)
+    }
+
+    const radius = 112
+    return flat.map((item, idx) => {
+      const phi = Math.acos(1 - (2 * (idx + 0.5)) / flat.length)
       const theta = Math.PI * (1 + Math.sqrt(5)) * idx
-      const radius = 115
       return {
-        ...n,
+        name: item.name,
+        group: item.group,
+        colorVar: GROUP_COLOR_VAR[item.group] ?? "--orb-ivory",
         x: radius * Math.sin(phi) * Math.cos(theta),
         y: radius * Math.cos(phi),
         z: radius * Math.sin(phi) * Math.sin(theta),
+        links: links[idx],
       }
     })
-  )
+  }, [])
+
+  // Repaint on selection/hover changes even when reduced motion is active
+  useEffect(() => {
+    drawOnceRef.current?.()
+  }, [hoveredName, highlightedSkill])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -65,16 +117,33 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
     const ctx = canvas.getContext("2d")
     if (!ctx) return
 
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    let animId = 0
+    const styles = getComputedStyle(document.documentElement)
+    const readVar = (name: string) => styles.getPropertyValue(name).trim()
 
-    const render = () => {
+    const palette = {
+      ivory: readVar("--orb-ivory"),
+      sunlight: readVar("--orb-sunlight"),
+      glowInner: readVar("--color-orb-glow-inner"),
+      glowMid: readVar("--color-orb-glow-mid"),
+      glowOuter: readVar("--color-orb-glow-outer"),
+      link: readVar("--color-orb-link"),
+      linkActive: readVar("--color-orb-link-active"),
+      fontSans: readVar("--orb-font-sans"),
+      byVar: new Map(
+        Object.values(GROUP_COLOR_VAR).map((v) => [v, readVar(v)])
+      ),
+    }
+
+    let animId = 0
+    let disposed = false
+
+    const renderFrame = (advanceRotation: boolean) => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const w = canvas.clientWidth || 340
       const h = canvas.clientHeight || 340
-      if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-        canvas.width = w * dpr
-        canvas.height = h * dpr
+      if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+        canvas.width = Math.round(w * dpr)
+        canvas.height = Math.round(h * dpr)
       }
 
       ctx.save()
@@ -82,7 +151,7 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
       ctx.clearRect(0, 0, w, h)
 
       const rot = rotRef.current
-      if (!dragRef.current.active && !reducedMotion) {
+      if (advanceRotation && !dragRef.current.active && !reducedMotion) {
         rot.y += rot.vy
         rot.x += rot.vx * 0.4
       }
@@ -95,16 +164,16 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
       const cy = h / 2
 
       // Soft abyssal glow behind orb
-      const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 150)
-      glow.addColorStop(0, "rgba(123, 227, 238, 0.12)")
-      glow.addColorStop(0.6, "rgba(88, 138, 122, 0.06)")
-      glow.addColorStop(1, "rgba(4, 19, 26, 0)")
+      const glow = ctx.createRadialGradient(cx, cy, 12, cx, cy, 148)
+      glow.addColorStop(0, palette.glowInner)
+      glow.addColorStop(0.6, palette.glowMid)
+      glow.addColorStop(1, palette.glowOuter)
       ctx.fillStyle = glow
       ctx.beginPath()
-      ctx.arc(cx, cy, 150, 0, Math.PI * 2)
+      ctx.arc(cx, cy, 148, 0, Math.PI * 2)
       ctx.fill()
 
-      const projected = nodesRef.current.map((node, idx) => {
+      const projected = nodes.map((node, idx) => {
         const x1 = node.x * cosY + node.z * sinY
         const z1 = -node.x * sinY + node.z * cosY
         const y2 = node.y * cosX - z1 * sinX
@@ -120,7 +189,7 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
         }
       })
 
-      const activeTarget = hoveredName ?? highlightedSkill
+      const activeTarget = hoveredRef.current ?? highlightedRef.current
       const activeIdx = projected.findIndex((p) => p.node.name === activeTarget)
 
       // Synaptic links
@@ -128,14 +197,11 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
         for (const targetIdx of p.node.links) {
           if (targetIdx <= p.idx) continue
           const q = projected[targetIdx]
-          const isLit =
-            activeIdx === p.idx || activeIdx === targetIdx
+          const isLit = activeIdx === p.idx || activeIdx === targetIdx
           ctx.beginPath()
           ctx.moveTo(p.sx, p.sy)
           ctx.lineTo(q.sx, q.sy)
-          ctx.strokeStyle = isLit
-            ? "rgba(230, 184, 125, 0.72)"
-            : "rgba(194, 204, 200, 0.14)"
+          ctx.strokeStyle = isLit ? palette.linkActive : palette.link
           ctx.lineWidth = isLit ? 1.5 : 0.8
           ctx.stroke()
         }
@@ -146,19 +212,19 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
       const hitAreas: { name: string; x: number; y: number; r: number }[] = []
 
       for (const item of sorted) {
-        const depthAlpha = Math.max(0.28, Math.min(1, (140 - item.z) / 230))
+        const depthAlpha = Math.max(0.3, Math.min(1, (140 - item.z) / 230))
         const isActive = item.node.name === activeTarget
         const radius = (isActive ? 6.5 : 4.2) * item.scale
 
         ctx.beginPath()
         ctx.arc(item.sx, item.sy, radius, 0, Math.PI * 2)
-        ctx.fillStyle = item.node.color
+        ctx.fillStyle = palette.byVar.get(item.node.colorVar) ?? palette.ivory
         ctx.globalAlpha = isActive ? 1 : depthAlpha
         ctx.fill()
 
-        ctx.font = `${isActive ? "600 13px" : "500 11px"} "Plus Jakarta Sans", sans-serif`
+        ctx.font = `${isActive ? "600 13px" : "500 11px"} ${palette.fontSans}`
         ctx.textAlign = "center"
-        ctx.fillStyle = isActive ? "#e6b87d" : "#f5f1e8"
+        ctx.fillStyle = isActive ? palette.sunlight : palette.ivory
         ctx.fillText(item.node.name, item.sx, item.sy - radius - 6)
         ctx.globalAlpha = 1
 
@@ -167,14 +233,38 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
 
       projectedRef.current = hitAreas
       ctx.restore()
-      if (!reducedMotion && !document.hidden) {
-        animId = requestAnimationFrame(render)
+    }
+
+    drawOnceRef.current = () => renderFrame(false)
+
+    const tick = () => {
+      if (disposed || document.hidden) return
+      renderFrame(true)
+      if (!reducedMotion) {
+        animId = requestAnimationFrame(tick)
       }
     }
 
-    render()
-    return () => cancelAnimationFrame(animId)
-  }, [hoveredName, highlightedSkill])
+    const onVisibilityChange = () => {
+      cancelAnimationFrame(animId)
+      if (!document.hidden && !reducedMotion && !disposed) {
+        animId = requestAnimationFrame(tick)
+      }
+    }
+
+    renderFrame(false)
+    if (!reducedMotion && !document.hidden) {
+      animId = requestAnimationFrame(tick)
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
+
+    return () => {
+      disposed = true
+      drawOnceRef.current = null
+      cancelAnimationFrame(animId)
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+    }
+  }, [nodes, reducedMotion])
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     dragRef.current = { active: true, lastX: e.clientX, lastY: e.clientY }
@@ -193,6 +283,7 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
       dragRef.current.lastY = e.clientY
       rotRef.current.y += dx * 0.008
       rotRef.current.x += dy * 0.008
+      if (reducedMotion) drawOnceRef.current?.()
       return
     }
 
@@ -217,7 +308,7 @@ export const SkillsOrb: React.FC<SkillsOrbProps> = ({
   }
 
   return (
-    <div className="rounded-2xl bg-deep-teal/85 border border-ivory/12 p-4 flex flex-col items-center">
+    <div className="underwater-panel rounded-2xl p-4 flex flex-col items-center">
       <canvas
         ref={canvasRef}
         onPointerDown={handlePointerDown}
