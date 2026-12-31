@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react"
 import { useFrame, useThree } from "@react-three/fiber"
 import * as THREE from "three"
+import { MOON_WORLD_POS } from "./terrainHeight"
 import type { TimeOfDay } from "./ShorelineLandmarks"
 
 interface CelestialAndFlockProps {
@@ -10,7 +11,7 @@ interface CelestialAndFlockProps {
   tier: "high" | "medium" | "low"
 }
 
-const MOON_POSITION = new THREE.Vector3(12, 42, -132)
+const MOON_POSITION = new THREE.Vector3(...MOON_WORLD_POS)
 
 const STAR_VERTEX_SHADER = /* glsl */ `
   attribute float aSize;
@@ -33,7 +34,7 @@ const STAR_VERTEX_SHADER = /* glsl */ `
 
     vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
     gl_Position = projectionMatrix * mvPosition;
-    gl_PointSize = aSize * (340.0 / max(1.0, -mvPosition.z)) * (0.85 + 0.25 * vTwinkle);
+    gl_PointSize = clamp(aSize * (340.0 / max(1.0, -mvPosition.z)) * (0.85 + 0.25 * vTwinkle), 1.0, 12.0);
   }
 `
 
@@ -57,7 +58,8 @@ const STAR_FRAGMENT_SHADER = /* glsl */ `
       smoothstep(2.6, 4.4, vSize) * 0.45;
 
     float alpha = (core * core + crossSparkle) * vTwinkle * uOpacity;
-    gl_FragColor = vec4(vColor * (1.15 + crossSparkle * 0.6), alpha);
+    float heroBoost = smoothstep(2.4, 4.4, vSize) * 0.48;
+    gl_FragColor = vec4(vColor * (1.05 + heroBoost + crossSparkle * 0.5), alpha);
   }
 `
 
@@ -136,7 +138,7 @@ const MOON_FRAGMENT_SHADER = /* glsl */ `
     float rim = pow(1.0 - max(0.0, dot(wn, viewDir)), 2.4);
     vec3 color = albedo * illumination + vec3(0.62, 0.78, 0.98) * rim * 0.32;
 
-    gl_FragColor = vec4(color * 1.12, uOpacity);
+    gl_FragColor = vec4(color * 1.18, uOpacity);
   }
 `
 
@@ -291,6 +293,7 @@ export const CelestialAndFlock: React.FC<CelestialAndFlockProps> = ({
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         fog: false,
+        toneMapped: false,
         uniforms: {
           uTime: { value: 0 },
           uOpacity: { value: 0 },
@@ -307,6 +310,7 @@ export const CelestialAndFlock: React.FC<CelestialAndFlockProps> = ({
         fragmentShader: MOON_FRAGMENT_SHADER,
         transparent: true,
         fog: false,
+        toneMapped: false,
         uniforms: {
           uOpacity: { value: 0 },
         },
@@ -389,21 +393,55 @@ export const CelestialAndFlock: React.FC<CelestialAndFlockProps> = ({
     tail.scale(1.15, 0.25, 1.0)
     tail.translate(0, 0.015, -0.34)
 
-    // Left inner wing (+X is left relative to +Z forward when mirrored cleanly)
-    const innerWingL = new THREE.BoxGeometry(0.36, 0.022, 0.19)
-    innerWingL.translate(0.18, 0, -0.02)
+    // Sculpted tapered airfoil inner wing segment (mirrored cleanly for L/R)
+    const createInnerWing = (sign: 1 | -1) => {
+      const shape = new THREE.Shape()
+      shape.moveTo(0, 0.11)
+      shape.quadraticCurveTo(0.18 * sign, 0.12, 0.36 * sign, 0.055)
+      shape.lineTo(0.36 * sign, -0.095)
+      shape.quadraticCurveTo(0.18 * sign, -0.115, 0, -0.09)
+      shape.closePath()
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.016,
+        bevelEnabled: true,
+        bevelThickness: 0.006,
+        bevelSize: 0.006,
+        bevelSegments: 1,
+        curveSegments: 8,
+      })
+      // rotateX(PI/2) maps shape (x, y) -> (x, 0, +y) so +Y points forward (+Z) and -Y sweeps backward (-Z)
+      geo.rotateX(Math.PI / 2)
+      geo.translate(0, 0.008, 0)
+      geo.computeVertexNormals()
+      return geo
+    }
 
-    const innerWingR = new THREE.BoxGeometry(0.36, 0.022, 0.19)
-    innerWingR.translate(-0.18, 0, -0.02)
+    // Swept pointed primary-feather outer wingtip blade
+    const createOuterWing = (sign: 1 | -1) => {
+      const shape = new THREE.Shape()
+      shape.moveTo(0, 0.065)
+      shape.quadraticCurveTo(0.17 * sign, 0.03, 0.38 * sign, -0.12)
+      shape.quadraticCurveTo(0.24 * sign, -0.145, 0.08 * sign, -0.105)
+      shape.lineTo(0, -0.088)
+      shape.closePath()
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.01,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.004,
+        bevelSegments: 1,
+        curveSegments: 8,
+      })
+      geo.rotateX(Math.PI / 2)
+      geo.translate(0, 0.005, 0)
+      geo.computeVertexNormals()
+      return geo
+    }
 
-    // Swept tapered outer wingtip blade (sweeps backward toward -Z)
-    const outerWingL = new THREE.BoxGeometry(0.32, 0.016, 0.12)
-    outerWingL.rotateY(0.32)
-    outerWingL.translate(0.15, 0, -0.04)
-
-    const outerWingR = new THREE.BoxGeometry(0.32, 0.016, 0.12)
-    outerWingR.rotateY(-0.32)
-    outerWingR.translate(-0.15, 0, -0.04)
+    const innerWingL = createInnerWing(1)
+    const innerWingR = createInnerWing(-1)
+    const outerWingL = createOuterWing(1)
+    const outerWingR = createOuterWing(-1)
 
     return {
       body,
