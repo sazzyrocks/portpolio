@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react"
 import { useFrame } from "@react-three/fiber"
 import * as THREE from "three"
+import { getFrogSkinTextures } from "../../utils/proceduralTextures"
 import type { WaterSimulation } from "./WaterSimulation"
 import { worldToWaterUV } from "./WaterSurface"
 
@@ -24,6 +25,7 @@ interface FrogAgent {
   targetIdx: number
   pos: THREE.Vector3
   yaw: number
+  targetYaw: number
   croakTimer: number
   croakCooldown: number
   sacPhase: number
@@ -31,7 +33,7 @@ interface FrogAgent {
   isHopping: boolean
   hopTimer: number
   pitchScale: number
-  bodyColor: string
+  toneIdx: number
 }
 
 export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
@@ -43,11 +45,54 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
   onFrogHopSplash,
 }) => {
   const groupRef = useRef<THREE.Group | null>(null)
+  const sacRefs = useRef<(THREE.Mesh | null)[]>([])
+  const torsoRefs = useRef<(THREE.Mesh | null)[]>([])
+  const isHoveringRef = useRef<boolean>(false)
+
+  const skinTextures = useMemo(() => getFrogSkinTextures(), [])
+
+  // Shared memoized frog geometries (disposed cleanly on unmount)
+  const geos = useMemo(
+    () => ({
+      torso: new THREE.SphereGeometry(0.11, 14, 12),
+      vocalSac: new THREE.SphereGeometry(0.058, 12, 10),
+      head: new THREE.SphereGeometry(0.075, 12, 10),
+      eye: new THREE.SphereGeometry(0.025, 10, 10),
+      pupil: new THREE.SphereGeometry(0.014, 8, 8),
+      thigh: new THREE.SphereGeometry(0.065, 10, 10),
+      foot: new THREE.SphereGeometry(0.032, 8, 8),
+      foreleg: new THREE.CapsuleGeometry(0.02, 0.06, 4, 6),
+    }),
+    []
+  )
+
+  const toneColors = useMemo(() => ["#3a6e43", "#467b4d", "#2f5e3b", "#4e7c44"], [])
+
+  const mats = useMemo(
+    () => ({
+      skins: toneColors.map(
+        (hex) =>
+          new THREE.MeshStandardMaterial({
+            color: hex,
+            map: skinTextures.map,
+            bumpMap: skinTextures.bumpMap,
+            bumpScale: 0.012,
+            roughnessMap: skinTextures.roughnessMap,
+            roughness: 0.48,
+            metalness: 0.05,
+          })
+      ),
+      sac: new THREE.MeshStandardMaterial({ color: "#e4dec4", roughness: 0.48 }),
+      eye: new THREE.MeshStandardMaterial({ color: "#e6be5a", roughness: 0.2 }),
+      pupil: new THREE.MeshStandardMaterial({ color: "#0b1110", roughness: 0.08 }),
+      foot: new THREE.MeshStandardMaterial({ color: "#2c5734", roughness: 0.52 }),
+    }),
+    [skinTextures, toneColors]
+  )
 
   const frogAgents = useMemo<FrogAgent[]>(() => {
     if (spots.length === 0) return []
     const count = Math.min(4, spots.length)
-    const tones = ["#3a6e43", "#467b4d", "#2f5e3b", "#4e7c44"]
 
     return Array.from({ length: count }, (_, i) => {
       const homeIdx = (i * 3) % spots.length
@@ -58,6 +103,7 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
         targetIdx: homeIdx,
         pos: new THREE.Vector3(spot.x, 0.04, spot.z),
         yaw,
+        targetYaw: yaw,
         croakTimer: 1.5 + i * 2.4,
         croakCooldown: 5.5 + (i % 3) * 2.2,
         sacPhase: -1,
@@ -65,10 +111,10 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
         isHopping: false,
         hopTimer: 8 + i * 4.5,
         pitchScale: 0.88 + i * 0.09,
-        bodyColor: tones[i % tones.length],
+        toneIdx: i % toneColors.length,
       }
     })
-  }, [spots])
+  }, [spots, toneColors.length])
 
   const triggerCroak = (agent: FrogAgent) => {
     agent.sacPhase = 0
@@ -77,7 +123,6 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
 
   const triggerHop = (agent: FrogAgent) => {
     if (spots.length < 2 || agent.isHopping) return
-    // Find nearest neighboring lily pad within ~4.5m
     let bestIdx = agent.homeIdx
     let bestDist = Infinity
     const curr = spots[agent.homeIdx]
@@ -97,9 +142,8 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
       agent.isHopping = true
       agent.hopProgress = 0
       const dest = spots[bestIdx]
-      agent.yaw = Math.atan2(dest.x - curr.x, dest.z - curr.z)
+      agent.targetYaw = Math.atan2(dest.x - curr.x, dest.z - curr.z)
 
-      // Push ripple where frog kicked off the lily pad
       const [u, v] = worldToWaterUV(curr.x, curr.z)
       simulationRef.current?.injectSplash(u, v, 0.024, 0.08)
     }
@@ -111,7 +155,8 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
 
     group.visible = isUnderwater < 0.55
     if (!group.visible) {
-      if (document.body.style.cursor === "pointer") {
+      if (isHoveringRef.current) {
+        isHoveringRef.current = false
         document.body.style.cursor = "auto"
       }
       return
@@ -124,7 +169,6 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
       const frogGroup = group.children[idx] as THREE.Group | undefined
       if (!frogGroup) return
 
-      // Periodic croaking on the lake surface
       if (!reducedMotion) {
         agent.croakTimer -= dt
         if (agent.croakTimer <= 0) {
@@ -139,8 +183,8 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
         }
       }
 
-      // Vocal throat-sac inflation animation (~0.32s matching double-croak)
-      const sacMesh = frogGroup.getObjectByName("vocal-sac")
+      // Vocal throat-sac inflation animation (~0.34s matching double-croak) using direct ref
+      const sacMesh = sacRefs.current[idx]
       if (agent.sacPhase >= 0) {
         agent.sacPhase += dt
         if (agent.sacPhase < 0.34) {
@@ -151,15 +195,31 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
               ? Math.sin(((agent.sacPhase - 0.14) / 0.2) * Math.PI)
               : 0
           if (sacMesh) {
-            sacMesh.scale.set(1 + pulse * 0.9, 1 + pulse * 0.75, 1 + pulse * 0.9)
+            sacMesh.scale.set(
+              0.9 + pulse * 0.85,
+              0.65 + pulse * 0.65,
+              0.85 + pulse * 0.85
+            )
           }
         } else {
           agent.sacPhase = -1
-          if (sacMesh) sacMesh.scale.set(1, 1, 1)
+          if (sacMesh) sacMesh.scale.set(0.9, 0.65, 0.85)
         }
       }
 
-      // Parabolic lily-pad hop animation
+      // Subtle resting flank breathing when perched on pad
+      const torsoMesh = torsoRefs.current[idx]
+      if (torsoMesh && !reducedMotion && !agent.isHopping) {
+        const breath = Math.sin(t * 2.4 + idx * 1.7) * 0.035
+        torsoMesh.scale.set(1.05 + breath, 0.72 + breath * 0.4, 1.35)
+      }
+
+      // Shortest-angle yaw lerp
+      let dyaw = agent.targetYaw - agent.yaw
+      while (dyaw > Math.PI) dyaw -= Math.PI * 2
+      while (dyaw < -Math.PI) dyaw += Math.PI * 2
+      agent.yaw += dyaw * Math.min(1, dt * 8.5)
+
       let hopArcY = 0
       let pitch = 0
       if (agent.isHopping) {
@@ -183,8 +243,9 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
         }
       }
 
-      // Subtle lily-pad bob synced with pad phase
-      const bob = Math.sin(t * 1.4 + agent.pos.x * 0.6 + agent.pos.z * 0.4) * 0.018
+      const bob = reducedMotion
+        ? 0
+        : Math.sin(t * 1.4 + agent.pos.x * 0.6 + agent.pos.z * 0.4) * 0.018
       frogGroup.position.set(agent.pos.x, 0.045 + bob + hopArcY, agent.pos.z)
       frogGroup.rotation.set(pitch, agent.yaw, 0)
     })
@@ -193,92 +254,122 @@ export const FrogHabitats: React.FC<FrogHabitatsProps> = ({
   useEffect(() => {
     return () => {
       document.body.style.cursor = "auto"
+      Object.values(geos).forEach((g) => g.dispose())
+      mats.skins.forEach((m) => m.dispose())
+      mats.sac.dispose()
+      mats.eye.dispose()
+      mats.pupil.dispose()
+      mats.foot.dispose()
     }
-  }, [])
+  }, [geos, mats])
 
   if (frogAgents.length === 0) return null
 
   return (
     <group ref={groupRef} name="pond-frogs">
-      {frogAgents.map((agent, idx) => (
-        <group
-          key={idx}
-          position={[agent.pos.x, agent.pos.y, agent.pos.z]}
-          rotation={[0, agent.yaw, 0]}
-          scale={[1.45, 1.45, 1.45]}
-          onClick={(e) => {
-            e.stopPropagation()
-            triggerCroak(agent)
-            triggerHop(agent)
-          }}
-          onPointerOver={() => {
-            document.body.style.cursor = "pointer"
-          }}
-          onPointerOut={() => {
-            document.body.style.cursor = "auto"
-          }}
-        >
-          {/* Torso */}
-          <mesh position={[0, 0.075, 0]} rotation={[0.28, 0, 0]} scale={[1.05, 0.72, 1.35]} castShadow>
-            <sphereGeometry args={[0.11, 14, 12]} />
-            <meshStandardMaterial color={agent.bodyColor} roughness={0.42} metalness={0.05} />
-          </mesh>
-
-          {/* Cream-sage throat / vocal sac */}
-          <mesh name="vocal-sac" position={[0, 0.06, 0.1]} scale={[0.9, 0.65, 0.85]}>
-            <sphereGeometry args={[0.058, 12, 10]} />
-            <meshStandardMaterial color="#e4dec4" roughness={0.5} />
-          </mesh>
-
-          {/* Snout / Head */}
-          <mesh position={[0, 0.125, 0.1]} scale={[1.08, 0.68, 1.0]} castShadow>
-            <sphereGeometry args={[0.075, 12, 10]} />
-            <meshStandardMaterial color={agent.bodyColor} roughness={0.4} />
-          </mesh>
-
-          {/* Golden eyes + pupils */}
-          {[1, -1].map((side) => (
-            <group key={side} position={[side * 0.048, 0.165, 0.115]}>
-              <mesh>
-                <sphereGeometry args={[0.025, 10, 10]} />
-                <meshStandardMaterial color="#e6be5a" roughness={0.22} />
-              </mesh>
-              <mesh position={[side * 0.008, 0.004, 0.016]} scale={[0.7, 0.5, 0.6]}>
-                <sphereGeometry args={[0.014, 8, 8]} />
-                <meshStandardMaterial color="#0b1110" roughness={0.1} />
-              </mesh>
-            </group>
-          ))}
-
-          {/* Folded Hind Legs */}
-          {[1, -1].map((side) => (
-            <group key={side} position={[side * 0.085, 0.045, -0.055]}>
-              <mesh rotation={[0.35, side * 0.35, side * -0.2]} scale={[0.72, 0.62, 1.35]} castShadow>
-                <sphereGeometry args={[0.065, 10, 10]} />
-                <meshStandardMaterial color={agent.bodyColor} roughness={0.45} />
-              </mesh>
-              <mesh position={[side * 0.03, -0.032, 0.045]} rotation={[0, side * 0.3, 0]} scale={[1.1, 0.35, 1.5]}>
-                <sphereGeometry args={[0.032, 8, 8]} />
-                <meshStandardMaterial color="#2c5734" roughness={0.5} />
-              </mesh>
-            </group>
-          ))}
-
-          {/* Front Forelegs */}
-          {[1, -1].map((side) => (
+      {frogAgents.map((agent, idx) => {
+        const skinMat = mats.skins[agent.toneIdx]
+        return (
+          <group
+            key={idx}
+            position={[agent.pos.x, agent.pos.y, agent.pos.z]}
+            rotation={[0, agent.yaw, 0]}
+            scale={[1.45, 1.45, 1.45]}
+            onClick={(e) => {
+              e.stopPropagation()
+              triggerCroak(agent)
+              triggerHop(agent)
+            }}
+            onPointerOver={() => {
+              isHoveringRef.current = true
+              document.body.style.cursor = "pointer"
+            }}
+            onPointerOut={() => {
+              isHoveringRef.current = false
+              document.body.style.cursor = "auto"
+            }}
+          >
+            {/* Torso */}
             <mesh
-              key={side}
-              position={[side * 0.075, 0.048, 0.09]}
-              rotation={[-0.35, 0, side * 0.25]}
-              scale={[0.55, 1.15, 0.55]}
+              ref={(el) => {
+                torsoRefs.current[idx] = el
+              }}
+              position={[0, 0.075, 0]}
+              rotation={[0.28, 0, 0]}
+              scale={[1.05, 0.72, 1.35]}
+              geometry={geos.torso}
+              material={skinMat}
               castShadow
-            >
-              <capsuleGeometry args={[0.02, 0.06, 4, 6]} />
-              <meshStandardMaterial color={agent.bodyColor} roughness={0.45} />
-            </mesh>
-          ))}
-        </group>
-      ))}
+            />
+
+            {/* Cream-sage throat / vocal sac */}
+            <mesh
+              ref={(el) => {
+                sacRefs.current[idx] = el
+              }}
+              position={[0, 0.06, 0.1]}
+              scale={[0.9, 0.65, 0.85]}
+              geometry={geos.vocalSac}
+              material={mats.sac}
+            />
+
+            {/* Snout / Head */}
+            <mesh
+              position={[0, 0.125, 0.1]}
+              scale={[1.08, 0.68, 1.0]}
+              geometry={geos.head}
+              material={skinMat}
+              castShadow
+            />
+
+            {/* Golden eyes + pupils */}
+            {[1, -1].map((side) => (
+              <group key={side} position={[side * 0.048, 0.165, 0.115]}>
+                <mesh geometry={geos.eye} material={mats.eye} />
+                <mesh
+                  position={[side * 0.008, 0.004, 0.016]}
+                  scale={[0.7, 0.5, 0.6]}
+                  geometry={geos.pupil}
+                  material={mats.pupil}
+                />
+              </group>
+            ))}
+
+            {/* Folded Hind Legs */}
+            {[1, -1].map((side) => (
+              <group key={side} position={[side * 0.085, 0.045, -0.055]}>
+                <mesh
+                  rotation={[0.35, side * 0.35, side * -0.2]}
+                  scale={[0.72, 0.62, 1.35]}
+                  geometry={geos.thigh}
+                  material={skinMat}
+                  castShadow
+                />
+                <mesh
+                  position={[side * 0.03, -0.032, 0.045]}
+                  rotation={[0, side * 0.3, 0]}
+                  scale={[1.1, 0.35, 1.5]}
+                  geometry={geos.foot}
+                  material={mats.foot}
+                />
+              </group>
+            ))}
+
+            {/* Front Forelegs */}
+            {[1, -1].map((side) => (
+              <mesh
+                key={side}
+                position={[side * 0.075, 0.048, 0.09]}
+                rotation={[-0.35, 0, side * 0.25]}
+                scale={[0.55, 1.15, 0.55]}
+                geometry={geos.foreleg}
+                material={skinMat}
+                castShadow
+              />
+            ))}
+          </group>
+        )
+      })}
     </group>
   )
 }
