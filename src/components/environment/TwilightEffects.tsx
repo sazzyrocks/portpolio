@@ -68,9 +68,10 @@ export const TwilightEffects: React.FC<TwilightEffectsProps> = ({
   const fireflyMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
-        color: "#ffd98a",
+        color: new THREE.Color(1.75, 1.32, 0.68),
+        toneMapped: false,
         transparent: true,
-        opacity: 0.85,
+        opacity: 0.88,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
@@ -81,7 +82,8 @@ export const TwilightEffects: React.FC<TwilightEffectsProps> = ({
   const sparkMat = useMemo(
     () =>
       new THREE.MeshBasicMaterial({
-        color: "#8cebf0",
+        color: new THREE.Color(0.58, 1.52, 1.65),
+        toneMapped: false,
         transparent: true,
         opacity: 0.72,
         blending: THREE.AdditiveBlending,
