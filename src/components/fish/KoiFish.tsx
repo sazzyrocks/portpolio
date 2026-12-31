@@ -16,7 +16,7 @@ interface KoiFishProps {
   onKoiSplash?: (intensity: number) => void
 }
 
-export const KoiFish: React.FC<KoiFishProps> = ({
+export const KoiFish: React.FC<KoiFishProps> = React.memo(({
   simulationRef,
   splashRef,
   isDivingOrPortfolio,
@@ -66,7 +66,8 @@ export const KoiFish: React.FC<KoiFishProps> = ({
     const group = groupRef.current
     if (!group) return
 
-    const pose = controller.update(delta, isDivingOrPortfolio, reducedMotion)
+    const dt = Math.min(delta, 0.05)
+    const pose = controller.update(dt, isDivingOrPortfolio, reducedMotion)
     group.position.copy(pose.position)
     group.rotation.copy(pose.rotation)
 
@@ -81,8 +82,8 @@ export const KoiFish: React.FC<KoiFishProps> = ({
       const prev = actions[currentClipRef.current]
       const next = actions[pose.clip]
       if (next) {
-        prev?.fadeOut(0.22)
-        next.reset().fadeIn(0.22).play()
+        prev?.fadeOut(0.24)
+        next.reset().fadeIn(0.24).play()
       }
       currentClipRef.current = pose.clip
     }
@@ -93,7 +94,7 @@ export const KoiFish: React.FC<KoiFishProps> = ({
     }
 
     // Inject subtle swimming wakes on GPGPU water when near surface
-    wakeAccumRef.current += delta
+    wakeAccumRef.current += dt
     if (!isDivingOrPortfolio && pose.position.y > -0.7 && pose.position.y < 0.35 && wakeAccumRef.current > 0.09) {
       wakeAccumRef.current = 0
       const [u, v] = worldToWaterUV(pose.position.x, pose.position.z)
@@ -121,6 +122,8 @@ export const KoiFish: React.FC<KoiFishProps> = ({
       <primitive object={scene} />
     </group>
   )
-}
+})
+
+KoiFish.displayName = "KoiFish"
 
 useGLTF.preload("/models/koi.glb")
