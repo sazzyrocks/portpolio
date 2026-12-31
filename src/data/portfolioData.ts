@@ -69,7 +69,7 @@ export const PORTFOLIO_DATA = {
     {
       id: "cinematch-ai",
       title: "CineMatch AI",
-      category: "Machine Learning · Recommender Systems",
+      category: "Machine Learning / Recommender Systems",
       summary:
         "A movie recommendation system using machine learning to surface nuanced, taste-aligned film discoveries across genres, themes, and metadata.",
       architecture:
@@ -86,7 +86,7 @@ export const PORTFOLIO_DATA = {
     {
       id: "tb-detection",
       title: "TB Detection",
-      category: "Deep Learning · Medical Imaging",
+      category: "Deep Learning / Medical Imaging",
       summary:
         "Deep transfer learning research for tuberculosis detection using chest X-ray radiographs, prioritizing sensitivity and interpretable visual cues.",
       architecture:
@@ -103,7 +103,7 @@ export const PORTFOLIO_DATA = {
     {
       id: "rivalscope",
       title: "RivalScope",
-      category: "Automation · Competitive Intelligence",
+      category: "Automation / Competitive Intelligence",
       summary:
         "An automated competitor intelligence and pricing monitoring platform designed to track market shifts, product changes, and pricing signals reliably.",
       architecture:
@@ -221,14 +221,14 @@ export const PORTFOLIO_DATA = {
     selectedWork: [
       {
         title: "Deep Transfer Learning for Tuberculosis Screening on Chest Radiographs",
-        domain: "Computer Vision · Healthcare AI",
+        domain: "Computer Vision / Healthcare AI",
         abstract:
           "Investigated pretrained convolutional feature extractors and domain-calibrated augmentation strategies to improve thoracic tuberculosis classification accuracy while visualizing clinical region attention through Grad-CAM saliency.",
         keywords: ["PyTorch", "Transfer Learning", "Chest X-Ray", "Grad-CAM"],
       },
       {
         title: "Hybrid Semantic & Behavioral Feature Fusion for Media Recommendations",
-        domain: "Machine Learning · Information Retrieval",
+        domain: "Machine Learning / Information Retrieval",
         abstract:
           "Evaluated sparse-dense feature blending across content embeddings and user affinity signals to mitigate cold-start degradation and improve top-K recommendation diversity.",
         keywords: ["Scikit-learn", "Cosine Similarity", "Cold-Start", "Retrieval"],
