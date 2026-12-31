@@ -24,16 +24,16 @@ export const volumetricLightFragmentShader = /* glsl */ `
 
   void main() {
     vec3 V = normalize(cameraPosition - vWorldPos);
-    float edgeFade = pow(abs(dot(normalize(vNormalDir), V)), 1.6);
+    float edgeFade = pow(max(abs(dot(normalize(vNormalDir), V)), 0.0), 2.2);
 
-    // Vertical beam falloff from source top to base
-    float verticalFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+    // Smooth vertical beam falloff so cone bases melt organically behind trees
+    float verticalFade = smoothstep(0.0, 0.56, vUv.y) * smoothstep(1.0, 0.24, vUv.y);
 
     // Subtle organic shimmer across the ray
-    float shimmer = 0.78 + 0.22 * sin(vUv.x * 18.0 + uTime * 0.45) * cos(vUv.y * 8.0 - uTime * 0.3);
+    float shimmer = 0.8 + 0.2 * sin(vUv.x * 16.0 + uTime * 0.4) * cos(vUv.y * 8.0 - uTime * 0.28);
 
     float alpha = verticalFade * edgeFade * shimmer * uIntensity * uFadeSoftness;
-    gl_FragColor = vec4(uColor, clamp(alpha, 0.0, 0.45));
+    gl_FragColor = vec4(max(uColor, vec3(0.0)), clamp(alpha, 0.0, 0.34));
   }
 `;
 
@@ -78,9 +78,9 @@ export const mistLayerFragmentShader = /* glsl */ `
     float n2 = noise(drift * 2.1 - vec2(uTime * 0.02, 0.0));
     float mist = smoothstep(0.32, 0.85, n1 * 0.65 + n2 * 0.35);
 
-    // Keep foreground clear for crisp Koi + reflection view, denser near distant pine shore
+    // Keep shoreline boulders & foreground pines completely crisp; mist drifts only past far hills
     float distFromCenter = length(vWorldPos.xz);
-    float ringMask = smoothstep(14.0, 36.0, distFromCenter) * (1.0 - smoothstep(68.0, 95.0, distFromCenter));
+    float ringMask = smoothstep(28.0, 52.0, distFromCenter) * (1.0 - smoothstep(74.0, 96.0, distFromCenter));
 
     float alpha = mist * ringMask * uOpacity;
     gl_FragColor = vec4(uColor, alpha);
