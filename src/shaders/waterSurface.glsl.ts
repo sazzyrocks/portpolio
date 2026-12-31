@@ -42,6 +42,7 @@ export const waterSurfaceFragmentShader = /* glsl */ `
   uniform vec3 uSunDirection;
   uniform vec3 uSunColor;
   uniform vec3 uFogColor;
+  uniform vec3 uUnderwaterFogColor;
   uniform float uFogDensity;
   uniform float uIsUnderwater;
 
@@ -56,28 +57,45 @@ export const waterSurfaceFragmentShader = /* glsl */ `
     return sin(dot(p, dir) * freq + t * speed);
   }
 
+  // Deterministic lightweight noise for delicate shoreline foam meniscus
+  float hash21(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 34.5);
+    return fract(p.x * p.y);
+  }
+
+  float noise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+      mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
+  float rippleHeight(vec2 worldXZ, float t) {
+    float n = noise2(worldXZ * 0.65 + vec2(t * 0.12, -t * 0.09)) * 0.014;
+    return (
+      waveOctave(worldXZ, vec2(0.84, 0.54), 1.35, 1.25, t) * 0.014 +
+      waveOctave(worldXZ, vec2(-0.58, 0.81), 2.15, 1.65, t) * 0.010 +
+      waveOctave(worldXZ, vec2(0.36, -0.93), 3.7, 2.05, t) * 0.006 +
+      waveOctave(worldXZ, vec2(-0.91, -0.41), 5.3, 1.8, t) * 0.003 +
+      n
+    );
+  }
+
   vec3 computeAnimatedDetailNormal(vec2 worldXZ, float t) {
-    float eps = 0.08;
-    float h0 =
-      waveOctave(worldXZ, vec2(0.8, 0.6), 1.4, 1.3, t) * 0.018 +
-      waveOctave(worldXZ, vec2(-0.6, 0.8), 2.3, 1.7, t) * 0.012 +
-      waveOctave(worldXZ, vec2(0.3, -0.95), 4.1, 2.2, t) * 0.006;
-
-    float hx =
-      waveOctave(worldXZ + vec2(eps, 0.0), vec2(0.8, 0.6), 1.4, 1.3, t) * 0.018 +
-      waveOctave(worldXZ + vec2(eps, 0.0), vec2(-0.6, 0.8), 2.3, 1.7, t) * 0.012 +
-      waveOctave(worldXZ + vec2(eps, 0.0), vec2(0.3, -0.95), 4.1, 2.2, t) * 0.006;
-
-    float hz =
-      waveOctave(worldXZ + vec2(0.0, eps), vec2(0.8, 0.6), 1.4, 1.3, t) * 0.018 +
-      waveOctave(worldXZ + vec2(0.0, eps), vec2(-0.6, 0.8), 2.3, 1.7, t) * 0.012 +
-      waveOctave(worldXZ + vec2(0.0, eps), vec2(0.3, -0.95), 4.1, 2.2, t) * 0.006;
-
+    float eps = 0.09;
+    float h0 = rippleHeight(worldXZ, t);
+    float hx = rippleHeight(worldXZ + vec2(eps, 0.0), t);
+    float hz = rippleHeight(worldXZ + vec2(0.0, eps), t);
     return normalize(vec3((h0 - hx) / eps, 1.0, (h0 - hz) / eps));
   }
 
   void main() {
-    //Discard shoreline pixels hidden beneath terrain slopes
+    // Discard shoreline pixels hidden beneath terrain slopes
     if (vDepth < -0.25) discard;
 
     // 1. Sample GPGPU heightfield gradient for dynamic interactive wave normals
@@ -102,6 +120,7 @@ export const waterSurfaceFragmentShader = /* glsl */ `
     }
 
     vec3 L = normalize(uSunDirection);
+    float dist = length(cameraPosition - vWorldPos);
     vec3 surfaceColor;
     float finalAlpha;
 
@@ -111,60 +130,77 @@ export const waterSurfaceFragmentShader = /* glsl */ `
       // Critical angle for water->air (~48.6 deg -> cos ~ 0.66)
       float snellWindow = smoothstep(0.52, 0.78, cosTheta);
 
-      // Refracted morning sky & sun glow streaming through ripples
-      vec3 skyRefract = mix(vec3(0.18, 0.62, 0.70), vec3(0.76, 0.90, 0.94), pow(cosTheta, 1.6));
+      // Refracted sky & sun/moon glow streaming through ripples (linear space)
+      vec3 skyRefract = mix(
+        uUnderwaterFogColor * 4.5 + vec3(0.02, 0.14, 0.18),
+        uFogColor * 1.15 + vec3(0.08, 0.12, 0.14),
+        pow(max(cosTheta, 0.0), 1.6)
+      );
       vec3 refractDir = normalize(vec3(N.x * 1.33, 1.0, N.z * 1.33));
       float sunBeam = pow(max(dot(refractDir, L), 0.0), 18.0);
-      skyRefract += uSunColor * sunBeam * 0.95;
+      skyRefract += uSunColor * sunBeam * 0.92;
 
-      // Total internal reflection outside critical angle reflects deep teal abyss
-      vec3 internalReflect = mix(vec3(0.02, 0.14, 0.19), vec3(0.06, 0.30, 0.38), clamp(vHeight * 2.0 + 0.5, 0.0, 1.0));
+      // Total internal reflection outside critical angle reflects deep abyssal teal
+      vec3 internalReflect = mix(
+        uUnderwaterFogColor * 0.85,
+        uUnderwaterFogColor * 2.1 + vec3(0.0, 0.04, 0.05),
+        clamp(vHeight * 2.0 + 0.5, 0.0, 1.0)
+      );
       surfaceColor = mix(internalReflect, skyRefract, snellWindow);
 
-      float dist = length(cameraPosition - vWorldPos);
-      float uwFog = 1.0 - exp(-dist * 0.028);
-      surfaceColor = mix(surfaceColor, vec3(0.02, 0.14, 0.20), clamp(uwFog, 0.0, 0.92));
+      float uwD = dist * max(uFogDensity, 0.014);
+      float uwFog = 1.0 - exp(-(uwD * uwD));
+      surfaceColor = mix(surfaceColor, uUnderwaterFogColor, clamp(uwFog, 0.0, 0.94));
       finalAlpha = mix(0.95, 0.68, snellWindow);
     } else {
       // 2. Projective planar reflection distorted by surface normal
       vec2 reflUv = (vReflCoord.xy / max(vReflCoord.w, 0.0001)) * 0.5 + 0.5;
       vec2 distortion = N.xz * mix(0.085, 0.025, clamp(vDepth * 0.15, 0.0, 1.0));
       vec2 sampleUv = clamp(reflUv + distortion, 0.002, 0.998);
-      vec3 reflectionColor = texture2D(uReflectionMap, sampleUv).rgb;
+      vec3 reflectionColor = clamp(texture2D(uReflectionMap, sampleUv).rgb, vec3(0.0), vec3(4.0));
 
-      // 3. Turquoise alpine water body absorption by terrain depth
-      vec3 shallowTurquoise = vec3(0.16, 0.54, 0.56);
-      vec3 deepAlpineTeal = vec3(0.03, 0.21, 0.27);
+      // 3. Turquoise alpine water body absorption by terrain depth (linear space)
+      vec3 shallowTurquoise = vec3(0.048, 0.29, 0.31);
+      vec3 deepAlpineTeal = uUnderwaterFogColor * 1.28;
       float depthFactor = 1.0 - exp(-max(vDepth, 0.0) * 0.45);
       vec3 waterBody = mix(shallowTurquoise, deepAlpineTeal, depthFactor);
 
       // Subtle crest illumination on dynamic interactive waves
-      waterBody += vec3(0.14, 0.26, 0.27) * clamp(vHeight * 1.4, 0.0, 0.35);
+      waterBody += vec3(0.03, 0.09, 0.10) * clamp(vHeight * 1.4, 0.0, 0.38);
 
       // 4. Schlick Fresnel blending water refraction/body with planar reflection
       float cosTheta = clamp(dot(N, V), 0.0, 1.0);
-      float fresnel = 0.04 + 0.96 * pow(1.0 - cosTheta, 4.2);
+      float fresnel = 0.04 + 0.96 * pow(max(1.0 - cosTheta, 0.0), 4.2);
 
-      surfaceColor = mix(waterBody, reflectionColor, clamp(fresnel * 0.88, 0.06, 0.92));
+      surfaceColor = mix(waterBody, reflectionColor, clamp(fresnel * 0.9, 0.06, 0.94));
 
-      // 5. Crisp warm morning sunlight specular glints
+      // 5. Crisp sunlight/moonlight specular glints (tight highlight nudges >1.0 without flooding the lake)
       vec3 H = normalize(L + V);
-      float spec = pow(max(dot(N, H), 0.0), 220.0);
-      float broadSpec = pow(max(dot(N, H), 0.0), 28.0);
-      surfaceColor += uSunColor * (spec * 1.85 + broadSpec * 0.12);
+      float spec = pow(max(dot(N, H), 0.0), 240.0);
+      float broadSpec = pow(max(dot(N, H), 0.0), 64.0);
+      surfaceColor += uSunColor * (spec * 1.18 + broadSpec * 0.065);
 
-      // 6. Shore feathering & distance fog
+      // 6. Subtle animated shoreline foam / meniscus band (0.0 <= vDepth <= 0.28)
+      float shoreBand = (1.0 - smoothstep(0.02, 0.28, max(vDepth, 0.0))) * smoothstep(-0.08, 0.03, vDepth);
+      float foamNoise = noise2(vWorldPos.xz * 2.6 + vec2(uTime * 0.18, -uTime * 0.13));
+      float foamRipple = sin(vDepth * 34.0 - uTime * 1.4 + foamNoise * 4.5) * 0.5 + 0.5;
+      float foamMask = shoreBand * smoothstep(0.38, 0.86, foamNoise * 0.65 + foamRipple * 0.35 + max(vHeight, 0.0) * 1.2);
+      vec3 foamColor = mix(uFogColor * 0.9, uSunColor * 0.8, 0.24) + vec3(0.06, 0.08, 0.08);
+      surfaceColor = mix(surfaceColor, foamColor, clamp(foamMask * 0.48, 0.0, 0.55));
+
+      // 7. Shore feathering & exponential-squared distance fog matching FogExp2
       float shoreAlpha = smoothstep(-0.08, 0.55, vDepth);
-      float dist = length(cameraPosition - vWorldPos);
-      float fogAmount = 1.0 - exp(-dist * uFogDensity);
+      float fogD = dist * uFogDensity;
+      float fogAmount = 1.0 - exp(-(fogD * fogD));
 
-      vec3 underwaterFog = vec3(0.03, 0.17, 0.23);
-      vec3 activeFog = mix(uFogColor, underwaterFog, uIsUnderwater);
-      surfaceColor = mix(surfaceColor, activeFog, clamp(fogAmount, 0.0, 0.92));
+      vec3 activeFog = mix(uFogColor, uUnderwaterFogColor, uIsUnderwater);
+      surfaceColor = mix(surfaceColor, activeFog, clamp(fogAmount, 0.0, 0.95));
 
-      finalAlpha = mix(0.45, 0.96, shoreAlpha);
+      finalAlpha = mix(0.42, 0.96, max(shoreAlpha, foamMask * 0.5));
     }
 
-    gl_FragColor = vec4(surfaceColor, finalAlpha);
+    gl_FragColor = vec4(max(surfaceColor, vec3(0.0)), finalAlpha);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
